@@ -1,0 +1,206 @@
+import { createHash } from 'node:crypto'
+import { STATUSES, type Job, type Profile, type State } from './types.ts'
+
+export interface JobInput {
+  url: string
+  title?: string
+  company?: string
+  description?: string
+  source?: string
+  location?: string
+  remote?: boolean
+  salaryMin?: number
+  salaryMax?: number
+}
+
+export function webAddress(raw: string): URL {
+  let url: URL
+  try { url = new URL(raw) } catch { throw new Error('Enter a complete HTTPS job URL.') }
+  if (url.protocol !== 'https:' || url.username || url.password || raw.length > 4_096) {
+    throw new Error('Use an HTTPS job URL without embedded credentials, up to 4096 characters.')
+  }
+  return url
+}
+
+function idFrom(url: URL) {
+  const normalized = new URL(url)
+  for (const key of [...normalized.searchParams.keys()]) {
+    if (/^(utm_.*|gclid|fbclid|gh_src|lever-source)$/i.test(key)) normalized.searchParams.delete(key)
+  }
+  normalized.pathname = normalized.pathname.replace(/\/+$/, '')
+  normalized.searchParams.sort()
+  return createHash('sha256').update(normalized.href).digest('hex').slice(0, 12)
+}
+
+const STOP_WORDS = new Set([
+  'a an at as by do did if in is it of on or so to up we he she no not new any also one each other',
+  'would should could may must own us be been being apply some will help about skills which looking',
+  'jobs need than there these those such where when only able through but them its their both very',
+  'whom his her make most come for how are have who from with what that they your our this the job',
+  'you full time work years experience team more contact phone using plus required like position and',
+  'role all can has including into use craft write prefer bring strong want great join ll re',
+].join(' ').split(' '))
+
+function normalize(text: string): string {
+  return text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}.+#]+/gu, ' ').replace(/\.+(?= |$)/g, '').trim()
+}
+
+export function terms(text: string): string[] {
+  return [...new Set(normalize(text).split(' ').filter(token =>
+    token.length >= 2 && !STOP_WORDS.has(token) && /\p{L}/u.test(token)
+  ))]
+}
+
+// A phrase missing from a document is a question to verify, never a claim
+// that a person lacks the skill. Prefer exact phrases over unrelated single words.
+export function questionsToCheck(job: Job, profile: Profile) {
+  if (!profile.resume || !job.description) return []
+  const cv = ' ' + normalize(profile.resume) + ' '
+  const found = new Set<string>()
+  const words = job.description.slice(0, 1800).split(/\s+/)
+  for (const [i, token] of words.entries()) {
+    const second = words[i + 1]
+    if (!second || !/^[\p{L}][\p{L}\p{N}.+#-]{1,32}$/u.test(token) || token.endsWith('.')) continue
+    const next = second.replace(/[.,!?;:]+$/, '')
+    if (!/^[\p{L}][\p{L}\p{N}.+#-]{1,32}$/u.test(next) || !terms(token).length || !terms(next).length) continue
+    const phrase = token + ' ' + next
+    if (cv.includes(' ' + normalize(phrase) + ' ')) continue
+    if (token.includes('-') || !cv.includes(' ' + normalize(token) + ' ')) {
+      found.add(phrase)
+      if (found.size >= 2) break
+    }
+  }
+  if (!found.size) {
+    for (const term of terms(job.description)) {
+      if (!cv.includes(' ' + term + ' ')) found.add(term)
+      if (found.size >= 2) break
+    }
+  }
+  return [...found]
+}
+
+export function scoreJob(job: Job, profile: Profile): Pick<Job, 'score' | 'reasons' | 'gaps'> {
+  const gaps: string[] = []
+  if (!job.description) gaps.push('A job description would improve this match.')
+  if (!profile.resume) gaps.push('Add a résumé to check experience against the posting.')
+  for (const topic of questionsToCheck(job, profile)) gaps.push('Check résumé evidence for “' + topic + '”.')
+  const reasons: string[] = []
+  let earned = 0
+  let possible = 0
+  const content = ' ' + normalize([job.title, job.description].join(' ')) + ' '
+  if (profile.keywords.length) {
+    const matches = profile.keywords.filter(phrase => content.includes(' ' + normalize(phrase) + ' '))
+    earned += 40 * matches.length / profile.keywords.length
+    possible += 40
+    reasons.push(matches.length ? 'Target terms found: ' + matches.join(', ') : 'No target terms found')
+  }
+  if (profile.resume) {
+    // Use overlap as evidence of fit. In particular, do not invent qualifications or salary.
+    const cv = new Set(terms(profile.resume))
+    const role = terms(content)
+    const matches = role.filter(word => cv.has(word))
+    possible += 35
+    earned += 35 * Math.min(1, matches.length / Math.min(8, Math.max(3, role.length)))
+    reasons.push(matches.length ? 'Résumé overlap: ' + matches.slice(0, 8).join(', ') : 'No matching résumé terms')
+  }
+  if (profile.remote) {
+    possible += 15
+    if (job.remote) earned += 15
+    if (job.remote) reasons.push('Remote listed')
+    else gaps.push(job.remoteKnown ? 'Remote mismatch. The listing rules out fully remote work.' : 'Remote preference unconfirmed.')
+  }
+  if (profile.location) {
+    possible += 15
+    const matches = (' ' + normalize(job.location) + ' ').includes(' ' + normalize(profile.location) + ' ')
+    if (matches) earned += 15
+    if (matches) reasons.push('Location matches')
+    else gaps.push('Preferred location unconfirmed.')
+  }
+  if (profile.minSalary) {
+    possible += 10
+    if (job.salaryMin >= profile.minSalary) {
+      earned += 10
+      reasons.push('Salary meets minimum')
+    } else if (job.salaryMax >= profile.minSalary) {
+      earned += 5
+      reasons.push('Salary range includes target')
+      gaps.push('Only part of the pay range meets your target.')
+    } else {
+      gaps.push(job.salaryMax ? 'Salary below minimum.' : 'Salary unconfirmed.')
+    }
+  }
+  if (!possible) reasons.push('Add a résumé or preferences to rank jobs')
+  if (job.remote && job.location && !/^(remote|worldwide|anywhere)$/i.test(job.location)) {
+    gaps.push('Check the location and time zone requirements for ' + job.location + '.')
+  }
+  return {score: possible ? Math.round(100 * earned / possible) : 0, reasons, gaps}
+}
+
+export function rerank(state: State) {
+  for (const job of state.jobs) Object.assign(job, scoreJob(job, state.profile))
+  state.jobs.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+}
+
+function amount(value?: number) {
+  if (value == null) return 0
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Enter a whole annual salary in USD.')
+  return value
+}
+
+function tidy(text: string | undefined, cap: number) {
+  return (text ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, cap)
+}
+
+export function addJobs(state: State, inputs: JobInput[]) {
+  const ids = new Set(state.jobs.map(job => job.id))
+  const date = new Date().toISOString()
+  let added = 0
+  for (const item of inputs) {
+    const url = webAddress(item.url)
+    const id = idFrom(url)
+    if (ids.has(id)) continue
+    const location = tidy(item.location, 200)
+    const salaryMin = amount(item.salaryMin)
+    const salaryMax = amount(item.salaryMax)
+    if (salaryMax && salaryMin > salaryMax) throw new Error('Minimum salary exceeds maximum salary.')
+    const job: Job = {
+      id, url: url.href, title: tidy(item.title, 250) || 'Untitled job',
+      company: tidy(item.company, 200) || url.hostname, location,
+      remote: item.remote ?? (/\bremote\b/i.test(location) && !/\b(?:no|not|non[- ]?|hybrid|on[- ]?site)\b/i.test(location)),
+      remoteKnown: item.remote !== undefined || /\b(?:remote|hybrid|on[- ]?site)\b/i.test(location),
+      salaryMin, salaryMax,
+      description: tidy(item.description, 16_000), source: tidy(item.source, 100) || 'manual',
+      score: 0, reasons: [], status: 'saved', notes: '', createdAt: date, updatedAt: date,
+    }
+    ids.add(id)
+    state.jobs.push(job)
+    added++
+  }
+  if (added) rerank(state)
+  return { added, duplicates: inputs.length - added }
+}
+
+export function getJob(state: State, id: string, home?: string): Job {
+  const found = state.jobs.find(job => job.id === id)
+  if (!found) {
+    const location = home ? ' in ' + home : ''
+    throw Object.assign(new Error('Unknown job ID' + location + '. Check --home and use the full ID from openjobs list.'), { code: 'job_not_found' })
+  }
+  return found
+}
+
+export function validateStatus(status: string) {
+  if (!STATUSES.some(value => value === status)) {
+    throw Object.assign(new Error('Choose one status from ' + STATUSES.join(', ')), {code: 'invalid_status'})
+  }
+}
+
+export function trackJob(job: Job, status: string, notes?: string) {
+  validateStatus(status)
+  if (status !== job.status && (status === 'applying' || (job.applicationId && job.status === 'applying'))) {
+    throw new Error('Use cloud status to sync an in-progress application.')
+  }
+  job.status = status
+  if (notes !== undefined) job.notes = notes
+  job.updatedAt = new Date().toISOString()
+}

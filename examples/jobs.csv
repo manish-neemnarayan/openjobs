@@ -1,0 +1,9 @@
+title,company,url,location,remote,salaryMin,salaryMax,description
+Product Engineer,Daybreak,https://example.invalid/daybreak/product,Remote US,true,155000,195000,"Build developer tools and a real-time dashboard with TypeScript, React and Node.js. Own the API and PostgreSQL data model."
+Frontend Engineer,Softlight,https://example.invalid/softlight/frontend,Remote US,true,150000,178000,"Build accessible React components and TypeScript tools for our design system."
+Full Stack Engineer,Little Atlas,https://example.invalid/little-atlas/fullstack,Remote US,true,132000,168000,"Own cloud services and dashboard experiences with TypeScript, React and PostgreSQL."
+Developer Advocate,Kite Studio,https://example.invalid/kite-studio/advocate,Remote US,true,145000,160000,"Write guides for developer APIs, prototype with Node.js and TypeScript and speak at events."
+Platform Engineer,Cinder Labs,https://example.invalid/cinder/platform,New York NY,false,160000,185000,"Own the Node.js API gateway for our cloud services, including TypeScript and SQL tooling."
+Design Engineer,Fresh Fig,https://example.invalid/fig/design,San Francisco CA,false,148000,165000,"Use React, CSS and Figma to craft accessible experiences. Ship typography and reusable components."
+Data Engineer,Honeydew,https://example.invalid/honeydew/data,Remote US,true,135000,170000,Design pipelines with SQL and Python for our analytics platform.
+Operations Analyst,Sprig,https://example.invalid/sprig/ops,Austin TX,false,85000,99000,Improve operations by forecasting inventory and preparing monthly sales reports.

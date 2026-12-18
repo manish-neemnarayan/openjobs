@@ -1,0 +1,54 @@
+# Contributing to OpenJobs
+
+Use Node.js 24 and Bun. Start with an empty local directory for test data. Use only synthetic candidate details, example.invalid URLs and mocked responses in tests.
+
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build
+node dist/cli.js demo --home ./demo-data
+node dist/cli.js list --home ./demo-data --json
+```
+
+Keep personal data, private links, application identifiers, cloud account files and the generated `dist` directory out of contributions. Local commands must work without credentials. Never submit an application, send email or create a payment in tests.
+
+## Add a public job feed
+
+1. Confirm the publisher allows this use and document its attribution, query limits and geographic coverage.
+2. Add one entry to the `feeds` registry in `src/feeds.ts`. Use a fixed publisher HTTPS endpoint. Keep company board names as validated slugs. Do not send profile, résumé, notes, account or tracker data to the publisher.
+3. Return an array from `listings` and map each item to a `JobInput`. Preserve the original listing URL. Use plain text, a real employer name if available and the source's explicit remote flag where possible. Salary fields are whole annual USD. Leave them unknown when the source uses a different unit, currency or pay period.
+4. Exercise the mapper with synthetic rows and a mocked request in `tests/local.test.ts`. Check missing fields and empty results. Reuse the request timeout, response cap and duplicate handling.
+5. Add a usage example and update the source help. Include attribution in the CLI and dashboard when required.
+
+Example for a fictional public company feed, using a synthetic response shaped like `{ "jobs": [{ "title": "Engineer", "link": "https://example.invalid/jobs/123" }] }`.
+
+```ts
+example: {
+  boardRequired: true,
+  endpoint: board => 'https://example.invalid/boards/' + board,
+  listings: response => object(response).jobs,
+  map: (row, board) => ({
+    title: text(row.title), url: text(row.link), company: board,
+    description: plain(row.description),
+  }),
+},
+```
+
+## Adjust matching
+
+The local score in `src/jobs.ts` ranks evidence. Only configured signals count toward the denominator.
+
+| Signal | Maximum points |
+| --- | ---: |
+| Target phrases present in title or description | 40 |
+| Shared words in résumé and posting | 35 |
+| Remote arrangement when requested | 15 |
+| Preferred location mentioned in the listing | 15 |
+| Salary floor met | 10 |
+
+Each signal contributes up to its maximum. A salary range that reaches the minimum earns half the salary points. The total is normalized to 100. Missing data can lower the score, and a high score cannot confirm eligibility. When changing the matcher, include counterexamples and preserve the human-readable reasons. Do not infer protected characteristics.
+
+## Check the package locally
+
+Run `npm pack` and inspect the archive. Install the resulting file into an empty folder and use `node_modules/.bin/openjobs` to repeat the offline demo. Verify that the dashboard, license, skills and guides are included. Never publish packages as part of testing.

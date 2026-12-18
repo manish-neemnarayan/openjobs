@@ -1,0 +1,168 @@
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { asText } from './handoff.ts'
+import { searchFeed } from './feeds.ts'
+import { asCsv, integer, readJobs, resumeProfile, writeNew, type ImportIssue } from './files.ts'
+import { addJobs, getJob, rerank, trackJob, validateStatus, type JobInput } from './jobs.ts'
+import { prepare } from './prepare.ts'
+import { readState, updateState } from './store.ts'
+import type { Job, Profile } from './types.ts'
+
+function options(args: string[], strings: string[], booleans: string[], min: number, max: number) {
+  const definition: Record<string, {type: 'string' | 'boolean'}> = {}
+  strings.forEach(key => { definition[key] = {type: 'string'} })
+  booleans.forEach(key => { definition[key] = {type: 'boolean'} })
+  const { values, positionals, tokens } = parseArgs({ args, options: definition, allowPositionals: true, strict: true, tokens: true })
+  const keys = tokens.filter(token => token.kind === 'option').map(token => token.name)
+  if (new Set(keys).size !== keys.length) throw new Error('Each option may only be supplied once.')
+  if (positionals.length < min || positionals.length > max) throw new Error('Check the number of arguments. Run this command with --help.')
+  return {
+    args: positionals,
+    flags: Object.fromEntries(strings.map(key => [key, values[key]])) as Record<string, string | undefined>,
+    has: (key: string) => !!values[key],
+  }
+}
+
+function summary(job: Job) {
+  const {description, notes, applicationMember, ...row} = job
+  return row
+}
+
+function save(home: string, incoming: JobInput[]) {
+  const jobs: Job[] = []
+  const state = updateState(home, state => {
+    const known = new Set(state.jobs.map(job => job.id))
+    addJobs(state, incoming)
+    jobs.push(...state.jobs.filter(job => !known.has(job.id)))
+  })
+  return {home, added: jobs.length, duplicates: incoming.length - jobs.length, total: state.jobs.length, jobs: jobs.map(summary)}
+}
+
+async function profileCommand(command: string, args: string[], home: string) {
+  const { flags, has } = options(args,
+    ['resume', 'name', 'email', 'phone', 'keywords', 'location', 'min-salary'], ['remote', 'onsite', 'full'], 0, 0)
+  const change: Partial<Profile> = {}
+  if (flags.resume !== undefined) Object.assign(change, await resumeProfile(flags.resume))
+  for (const key of ['name', 'email', 'phone', 'location'] as const) {
+    if (flags[key] !== undefined) change[key] = flags[key].trim()
+  }
+  if (flags.keywords !== undefined) change.keywords = [...new Set(flags.keywords.split(',').map(word => word.trim()).filter(Boolean))]
+  if (flags['min-salary'] !== undefined) change.minSalary = integer(flags['min-salary'], '--min-salary')
+  if (has('remote') && has('onsite')) throw new Error('Choose --remote or --onsite.')
+  if (has('remote') || has('onsite')) change.remote = has('remote')
+  const state = command === 'init' || Object.keys(change).length ? updateState(home, state => {
+    Object.assign(state.profile, change)
+    rerank(state)
+  }) : readState(home)
+  const {resume, ...profile} = state.profile
+  return { home, profile: has('full') ? state.profile : profile, resumeCharacters: resume.length, total: state.jobs.length,
+    next: !resume && !profile.keywords.length ? 'Set up matching with openjobs init --resume FILE or openjobs profile --keywords "React,SQL".'
+      : state.jobs.length ? 'Check inferred contact details. Use openjobs list for ranked jobs.'
+      : 'Check your details, then run openjobs import jobs.csv or openjobs search "engineer".' }
+}
+
+async function demo(home: string) {
+  const example = (file: string) => fileURLToPath(new URL('../examples/' + file, import.meta.url))
+  const resume = await resumeProfile(example('resume.md'))
+  const jobs = readJobs(example('jobs.csv'))
+  const state = updateState(home, state => {
+    if (state.jobs.length || Object.values(state.profile).some(value => Array.isArray(value) ? value.length : value)) {
+      throw new Error('Demo needs an empty workspace. Use openjobs demo --home ./demo-data.')
+    }
+    Object.assign(state.profile, resume, { keywords: ['TypeScript', 'React', 'Node.js'], remote: true, minSalary: 150_000 })
+    addJobs(state, jobs.map(job => ({...job, source: 'demo'})))
+    const statuses = ['shortlisted', 'prepared', 'saved', 'interview', 'applied', 'saved', 'shortlisted', 'saved']
+    state.jobs.forEach((job, i) => trackJob(job, statuses[i] ?? 'saved'))
+  })
+  return { home, demo: true, jobs: state.jobs.map(summary), total: state.jobs.length,
+    next: 'Fictional jobs only. Use the same --home with openjobs list, openjobs prepare ID, or openjobs dashboard.' }
+}
+
+function importJobs(home: string, argv: string[]) {
+  const { args, flags, has } = options(argv, ['title', 'company', 'description', 'location', 'salary-min', 'salary-max'], ['remote', 'skip-invalid'], 1, 1000)
+  const [input] = args
+  let incoming: JobInput[]
+  const issues: ImportIssue[] = []
+  if (/^\w+:\/\//i.test(input)) {
+    if (has('skip-invalid')) throw new Error('Use --skip-invalid with CSV or text files only.')
+    incoming = args.map(url => ({
+      url, title: flags.title, company: flags.company, description: flags.description,
+      location: flags.location, remote: has('remote') || undefined,
+      salaryMin: integer(flags['salary-min'] ?? '0', '--salary-min'),
+      salaryMax: integer(flags['salary-max'] ?? '0', '--salary-max'),
+    }))
+  } else {
+    if (argv.length !== (has('skip-invalid') ? 2 : 1)) throw new Error('Import one file at a time. Supply job details inside the CSV.')
+    incoming = readJobs(input, has('skip-invalid') ? issues : undefined)
+  }
+  return { ...save(home, incoming), skipped: issues.length, issues: issues.slice(0, 20) }
+}
+
+const filters = ['status', 'min-score', 'limit', 'offset']
+
+function selectJobs(home: string, flags: Record<string, string | undefined>, defaultLimit?: number) {
+  if (flags.status !== undefined) validateStatus(flags.status)
+  const score = integer(flags['min-score'] ?? '0', '--min-score', 0, 100)
+  const all = readState(home).jobs
+  const jobs = all.filter(job => job.score >= score && (!flags.status || job.status === flags.status))
+  const offset = integer(flags.offset ?? '0', '--offset')
+  const limit = flags.limit === undefined ? defaultLimit ?? jobs.length : integer(flags.limit, '--limit', 1)
+  return { workspaceTotal: all.length, total: jobs.length, jobs: jobs.slice(offset, offset + limit) }
+}
+
+export async function localCommand(command: string, argv: string[], home: string) {
+  switch (command) {
+    case 'demo':
+      options(argv, [], [], 0, 0)
+      return demo(home)
+    case 'init':
+    case 'profile':
+      return profileCommand(command, argv, home)
+    case 'import':
+      return importJobs(home, argv)
+    case 'search': {
+      const { args, flags } = options(argv, ['source', 'board', 'limit'], [], 0, 1)
+      const source = flags.source ?? 'remotive'
+      const jobs = await searchFeed(source, flags.board ?? '', args[0] ?? '', integer(flags.limit ?? '20', '--limit', 1, 100))
+      return {source, ...save(home, jobs)}
+    }
+    case 'list': {
+      const { flags } = options(argv, filters, [], 0, 0)
+      const { total, jobs, workspaceTotal } = selectJobs(home, flags, 50)
+      const next = workspaceTotal === 0 ? 'No jobs in this workspace. Check --home or OPENJOBS_HOME, or import a file with openjobs import jobs.csv.'
+        : !jobs.length ? 'No matches on this page. Check your filters and offset.' : undefined
+      return {home, total, workspaceTotal, jobs: jobs.map(summary), next}
+    }
+    case 'show': {
+      const { args } = options(argv, [], [], 1, 1)
+      return getJob(readState(home), args[0], home)
+    }
+    case 'track': {
+      const { args, flags } = options(argv, ['notes'], [], 2, 2)
+      getJob(readState(home), args[0], home)
+      const state = updateState(home, state => trackJob(getJob(state, args[0], home), args[1], flags.notes))
+      return getJob(state, args[0], home)
+    }
+    case 'prepare': {
+      const { args, flags } = options(argv, ['out'], [], 1, 1)
+      const state = readState(home)
+      return prepare(getJob(state, args[0], home), state.profile, flags.out)
+    }
+    case 'export': {
+      const { flags } = options(argv, ['format', 'out', ...filters], [], 0, 0)
+      const format = flags.format ?? 'json'
+      if (!['csv', 'json', 'text'].includes(format)) throw new Error('Use --format json, csv, or text.')
+      if (format === 'text') flags.limit = String(integer(flags.limit ?? '5', '--limit', 1, 5))
+      const { jobs } = selectJobs(home, flags)
+      const output = format === 'text' ? asText(jobs) : format === 'csv' ? asCsv(jobs) : JSON.stringify(jobs, null, 2) + '\n'
+      if (!flags.out) return format === 'json' ? jobs : output
+      writeNew(resolve(flags.out), output)
+      return {file: resolve(flags.out), total: jobs.length, format}
+    }
+    case 'shortlist':
+      throw new Error('To shortlist a job, run openjobs track ID shortlisted.')
+    default:
+      throw new Error('Unknown command. Run openjobs help.')
+  }
+}

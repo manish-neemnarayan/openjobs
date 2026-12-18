@@ -1,0 +1,112 @@
+import type { Job, Profile } from './types.ts'
+import type { prepare } from './prepare.ts'
+import type { ImportIssue } from './files.ts'
+
+type JobList = {
+  home: string, total: number, jobs: Job[], next?: string, added?: number, duplicates?: number,
+  skipped?: number, issues?: ImportIssue[], workspaceTotal?: number,
+}
+
+type ProfileView = {
+  home: string, profile: Partial<Profile>, resumeCharacters: number, total: number, next: string,
+}
+
+function section(label: string, entries: string[] = []) {
+  return entries.length ? '\n' + label + '\n' + entries.map(entry => '  • ' + entry).join('\n') : ''
+}
+
+function usd(value: number) {
+  return '$' + value.toLocaleString('en-US')
+}
+
+function role(job: Job) {
+  return job.title + ' · ' + job.company
+}
+
+function jobView(job: Job) {
+  const salary = [job.salaryMin && usd(job.salaryMin), job.salaryMax && usd(job.salaryMax)].filter(Boolean).join(' to ')
+  const arrangement = job.remote ? 'remote' : job.remoteKnown ? 'onsite or hybrid' : ''
+  return [
+    role(job),
+    [job.score + '% match', job.status, job.id].join('  ·  '),
+    [job.location, arrangement, salary && salary + ' per year'].filter(Boolean).join('  ·  '),
+    job.source + '  ·  ' + job.url,
+    section('Match evidence', job.reasons),
+    section('Gaps to check', job.gaps),
+    job.notes && '\nNotes\n' + job.notes,
+    job.description && '\nPosting\n' + job.description,
+  ].filter(Boolean).join('\n')
+}
+
+function profileView(result: ProfileView) {
+  const p = result.profile
+  return [
+    'Profile   ·   ' + result.home,
+    [p.name, p.email, p.phone].filter(Boolean).join('  ·  '),
+    result.resumeCharacters ? 'Résumé   ' + result.resumeCharacters + ' characters stored locally' : 'No résumé imported',
+    [p.remote && 'Remote preferred', p.location, p.minSalary && 'Minimum ' + usd(p.minSalary)].filter(Boolean).join('  ·  '),
+    p.keywords?.length && 'Target terms   ' + p.keywords.join(', '),
+    'Tracked jobs   ' + result.total,
+    p.resume && '\n' + p.resume,
+    '\n' + result.next,
+  ].filter(Boolean).join('\n')
+}
+
+function listView(result: JobList) {
+  return [
+    'OpenJobs   ·   ' + result.home,
+    result.added === undefined ? undefined : `${result.added} added · ${result.duplicates} already saved`,
+    result.skipped ? `${result.skipped} skipped · first ${result.issues?.length} listed` : '',
+    ...result.issues?.map(item => 'Line ' + item.line + '   ' + item.reason) ?? [],
+    result.workspaceTotal === undefined ? result.total + ' total'
+      : `${result.jobs.length} shown · ${result.total} matching · ${result.workspaceTotal} total`,
+    ...result.jobs.map(job =>
+      [job.id, String(job.score).padStart(3) + '%', job.status.padEnd(11), role(job)].join('  ') +
+      (job.source === 'remotive' ? '\n  Remotive · ' + job.url : '')),
+    result.next || (result.total === 0 ? 'Try openjobs search or openjobs import.' : 'Use openjobs show ID for details.'),
+  ].filter(Boolean).join('\n')
+}
+
+function preparationView(packet: ReturnType<typeof prepare>) {
+  return [
+    'Drafts   ·   ' + packet.role, packet.url,
+    section('Private files', packet.files),
+    packet.resume && '\n' + packet.resume,
+    packet.letter && '\nCover letter\n' + packet.letter,
+    section('Gaps to check', packet.gaps),
+    section('Interview practice', packet.questions),
+    section('Before sharing', packet.instructions),
+    '\n' + packet.next,
+  ].filter(Boolean).join('\n')
+}
+
+export function localView(value: object) {
+  if ('profile' in value && 'resumeCharacters' in value) return profileView(value as ProfileView)
+  if ('role' in value && 'questions' in value && 'files' in value) return preparationView(value as ReturnType<typeof prepare>)
+  if ('jobs' in value && 'total' in value && 'home' in value) return listView(value as JobList)
+  if ('id' in value && 'reasons' in value && 'company' in value) return jobView(value as Job)
+  if ('file' in value && 'total' in value && 'format' in value) return `Exported ${value.total} roles to ${value.file}`
+}
+
+export function explain(error: unknown) {
+  const fields = error as { code?: string, line?: number, path?: string, cloudFailure?: {code?: string} }
+  const message = error instanceof Error ? error.message : 'Command failed.'
+  const option = message.match(/'(--?[a-zA-Z-]{1,40})(?: <value>)?'/)?.[1]
+  switch (fields.code) {
+    case 'ERR_PARSE_ARGS_UNKNOWN_OPTION':
+      return {code: 'unknown_option', error: 'Unknown option' + (option ? ' ' + option : '') + '. Run this command with --help.'}
+    case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE':
+      return {code: 'invalid_option', error: 'Check the value for ' + (option ?? 'this option') + '. Run this command with --help.'}
+    case 'ENOENT':
+    case 'ENOTDIR':
+      return {code: 'missing_path', error: 'Check the file path and its parent folder. Could not find ' + (fields.path ?? 'the requested path') + '.'}
+    case 'EACCES':
+    case 'EPERM':
+      return {code: 'permission_denied', error: 'Permission denied. Check the file and workspace directory permissions.'}
+    default:
+      return {
+        code: fields.cloudFailure?.code ?? fields.code ?? 'invalid_input',
+        error: message, line: fields.line, cloudFailure: fields.cloudFailure,
+      }
+  }
+}

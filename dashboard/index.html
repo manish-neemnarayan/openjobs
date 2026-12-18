@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Job tracker · OpenJobs</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="/dm-sans.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/newsreader.woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="/mark.svg" alt="" width="32" height="32">OpenJobs</div>
+      <div class="actions">
+        <span class="privacy"><i data-icon="lock"></i>Local workspace</span>
+        <button class="icon" id="reload" title="Refresh jobs" aria-label="Refresh jobs"><i data-icon="refresh"></i></button>
+        <button class="icon" id="help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><i data-icon="keyboard"></i></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Job tracker</h1>
+        <div id="summary" aria-live="polite">Loading your jobs…</div>
+      </div>
+      <button id="add" class="primary"><i data-icon="plus"></i>Add job</button>
+    </section>
+    <section class="toolbar" aria-label="View options">
+      <div class="toggle" role="group" aria-label="Job layout">
+        <button id="board" aria-pressed="true"><i data-icon="board"></i>Board</button>
+        <button id="list" aria-pressed="false"><i data-icon="list"></i>List</button>
+      </div>
+      <label class="search"><i data-icon="search"></i>
+        <input id="query" aria-label="Search jobs" type="search" autocomplete="off" placeholder="Search jobs…"><kbd>/</kbd>
+      </label>
+      <div id="panel">
+        <button id="filters" class="outline" aria-expanded="false" aria-controls="filter-menu"><i data-icon="filter"></i>Filter<span id="filter-count" hidden></span></button>
+        <form id="filter-menu" hidden>
+          <label>Status<select id="stage"><option value="">All statuses</option></select></label>
+          <label>Match score<select id="threshold"><option value="0">Any score</option><option value="50">50% and up</option><option value="70">70% and up</option><option value="85">85% and up</option></select></label>
+          <label class="check"><input type="checkbox" id="remote">Remote only</label>
+          <div class="buttons"><button id="reset-filters" type="reset">Reset</button><button class="primary">Done</button></div>
+        </form>
+      </div>
+      <label class="sort outline"><i data-icon="sort"></i><span id="sort-text">Best match</span><i data-icon="down"></i>
+        <select id="sort" aria-label="Sort jobs"><option value="score">Best match</option><option value="new">Newest first</option><option value="recent">Last updated</option><option value="pay">Highest pay</option><option value="company">Company A-Z</option></select>
+      </label>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <div id="results" role="region" aria-label="Tracked jobs"></div>
+  </main>
+  <dialog id="detail" aria-labelledby="job-title">
+    <form id="edit-form">
+      <div class="dialog-head">
+        <div id="employer"></div>
+        <button class="icon close" type="button" aria-label="Close details"><i data-icon="close"></i></button>
+      </div>
+      <div class="fields">
+        <h2 id="job-title"></h2>
+        <div id="job-location" class="muted"></div>
+        <a id="link" target="_blank" rel="noopener noreferrer"><span id="link-title">View job posting</span> <i data-icon="external"></i></a>
+        <p id="demo-info" class="hint" hidden>Demo listing. This fictional job has no public posting.</p>
+        <label>Tracking status<select required id="status"></select></label>
+        <p class="hint" id="status-hint">Changes here only update your local tracker.</p>
+        <label>Private notes<textarea id="notes" rows="3" maxlength="10000" placeholder="Contacts, deadlines or next steps…"></textarea></label>
+        <section class="explanation"><h3 id="score"></h3><ul id="reasons"></ul></section>
+        <section id="posting"><h3>Job description</h3><p id="description"></p></section>
+        <div id="metadata" class="hint"></div>
+      </div>
+      <div class="dialog-foot">
+        <p class="error" role="alert"></p>
+        <div class="buttons">
+          <button type="button" class="outline close">Cancel</button>
+          <button class="primary" type="submit">Save changes</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="create" aria-labelledby="add-title">
+    <form id="add-form">
+      <div class="dialog-head">
+        <h2 id="add-title">Add a job</h2>
+        <button class="icon close" type="button" aria-label="Close form"><i data-icon="close"></i></button>
+      </div>
+      <div class="fields">
+        <label>Job title<input name="title" maxlength="180" required placeholder="Product engineer"></label>
+        <label>Company<input name="company" maxlength="160" required placeholder="Company name"></label>
+        <label>Job link<input name="url" type="url" required maxlength="4096" placeholder="https://…"></label>
+        <label>Location (optional)<input name="location" maxlength="180" placeholder="Remote or city"></label>
+        <div class="salary">
+          <label>Min USD per year<input name="salaryMin" type="number" min="0" max="999999999" placeholder="Optional"></label>
+          <label>Max USD per year<input name="salaryMax" type="number" min="0" max="999999999" placeholder="Optional"></label>
+        </div>
+        <label>Description (optional)<textarea name="description" rows="4" maxlength="12000" placeholder="Paste a description for a better match score."></textarea></label>
+      </div>
+      <div class="dialog-foot">
+        <p class="error" role="alert"></p>
+        <div class="buttons">
+          <button type="button" class="outline close">Cancel</button>
+          <button class="primary" type="submit">Save job</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="keys" aria-labelledby="shortcuts-title">
+    <div class="dialog-head"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button class="icon close" aria-label="Close shortcuts"><i data-icon="close"></i></button></div>
+    <div class="fields">
+      <p><kbd>/</kbd> Search jobs</p><p><kbd>N</kbd> Add a job</p><p><kbd>B</kbd> Board view</p><p><kbd>L</kbd> List view</p>
+      <p><kbd>?</kbd> Show shortcuts</p><p><kbd>Esc</kbd> Close dialog or filter</p>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

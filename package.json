@@ -1,0 +1,62 @@
+{
+  "name": "@tsenta/openjobs",
+  "version": "0.1.0",
+  "description": "Local job search, matching, and application tracking for people and AI agents.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsenta/openjobs.git"
+  },
+  "homepage": "https://github.com/tsenta/openjobs#readme",
+  "bugs": {
+    "url": "https://github.com/tsenta/openjobs/issues"
+  },
+  "keywords": [
+    "jobs",
+    "job-search",
+    "job-tracker",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "mcp",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "openjobs": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "dist/",
+    "dashboard/",
+    "examples/",
+    "skills/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "LICENSE",
+    "CLOUD.md",
+    "COMPATIBILITY.md",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "dev": "node src/cli.ts",
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli.js',0o755)\"",
+    "prepack": "npm run build",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "csv-parse": "7.0.3",
+    "unpdf": "3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3"
+  }
+}

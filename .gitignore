@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+.openjobs/
+demo-data/
+*.tgz
+.DS_Store
+coverage/
