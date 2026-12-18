@@ -11,6 +11,9 @@ export interface JobInput {
   remote?: boolean
   salaryMin?: number
   salaryMax?: number
+  listingId?: string
+  canApply?: boolean
+  listingEnvironment?: 'sandbox' | 'live'
 }
 
 export function webAddress(raw: string): URL {
@@ -171,6 +174,12 @@ export function addJobs(state: State, inputs: JobInput[]) {
       salaryMin, salaryMax,
       description: tidy(item.description, 16_000), source: tidy(item.source, 100) || 'manual',
       score: 0, reasons: [], status: 'saved', notes: '', createdAt: date, updatedAt: date,
+    }
+    if (item.listingId && /^[A-Za-z0-9._:-]{1,128}$/.test(item.listingId) &&
+        (item.listingEnvironment === 'sandbox' || item.listingEnvironment === 'live')) {
+      job.listingId = item.listingId
+      job.listingEnvironment = item.listingEnvironment
+      job.canApply = item.canApply === true
     }
     ids.add(id)
     state.jobs.push(job)

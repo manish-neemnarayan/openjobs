@@ -317,3 +317,22 @@ test('checkout hands off to the buyer and resumes by ID without mistaking refund
   await assert.rejects(call(resume), /purchase ID/)
   assert.ok(requests.slice(1).every(req => req.method === 'GET'))
 })
+
+test('a job saved from a Tsenta search applies by its listing ID only in the environment it came from', async t => {
+  const { call, requests, queue, root, home } = setup(t)
+  process.env.TSENTA_PARTNER_KEY = apiKey
+  const details = join(root, 'person.json')
+  writeFileSync(details, JSON.stringify(candidate))
+  updateState(home, state => {
+    state.jobs.push({ id: 'sbx', url: jobUrl, status: 'saved', listingId: 'lst_1', listingEnvironment: 'sandbox', canApply: true } as typeof state.jobs[number])
+    state.jobs.push({ id: 'liv', url: 'https://example.test/job/two', status: 'saved', listingId: 'lst_2', listingEnvironment: 'live', canApply: true } as typeof state.jobs[number])
+  })
+  queue({ applicationId: 'a1' }, { applicationId: 'a2' })
+  await call(['apply', 'sbx', '--candidate', details, '--confirm'])
+  assert.deepEqual((requests[0].body as Record<string, unknown>).listingId, 'lst_1')
+  assert.equal((requests[0].body as Record<string, unknown>).jobUrl, undefined)
+  // A live listing ID means nothing in the sandbox, so that job goes by its URL.
+  await call(['apply', 'liv', '--candidate', details, '--confirm'])
+  assert.equal((requests[1].body as Record<string, unknown>).listingId, undefined)
+  assert.equal((requests[1].body as Record<string, unknown>).jobUrl, 'https://example.test/job/two')
+})

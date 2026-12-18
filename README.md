@@ -1,22 +1,21 @@
 # OpenJobs
 
-**Turn a résumé and a messy list of jobs into a shortlist you can act on.** Search public feeds, understand why a role fits, draft a letter and track progress from a terminal, a local board, or your AI assistant.
+**Turn a résumé and a messy list of jobs into a shortlist you can act on.** Search jobs, understand why a role fits, draft a letter and track progress from a terminal, a local board, or your AI assistant.
 
 The local workflow runs without a Tsenta account or a model subscription. An optional Tsenta connection can submit applications, handle verification mail and report outcomes. The hosted submission service is separate from this MIT-licensed project.
 
 ## Try the demo
 
-Use Node 24 (minimum 22.18). If you have the package archive, start in a new folder next to it. The explicit prefix also works inside a larger npm workspace.
+Use Node 24 (minimum 22.18).
 
 ```sh
-mkdir openjobs-demo
-cd openjobs-demo
-npm init -y
-npm install --prefix . ../tsenta-openjobs-0.1.0.tgz
-./node_modules/.bin/openjobs demo --home ./demo-data
-./node_modules/.bin/openjobs list --home ./demo-data --limit 3
-./node_modules/.bin/openjobs dashboard --home ./demo-data
+npm install -g @tsenta/openjobs
+openjobs demo --home ./demo-data
+openjobs list --home ./demo-data --limit 3
+openjobs dashboard --home ./demo-data
 ```
+
+Or run it once without installing: `npx @tsenta/openjobs demo --home ./demo-data`.
 
 From a source checkout, use Bun to install dependencies and compile the CLI.
 
@@ -28,9 +27,9 @@ node dist/cli.js list --home ./demo-data --json
 node dist/cli.js dashboard --home ./demo-data
 ```
 
-The demo creates a fictional profile and eight jobs in an empty folder. Some demo jobs are already shortlisted, prepared, or applied so you can explore the full board. Keep the dashboard URL private. The source checkout includes the examples directly. With a local npm install find them in `node_modules/@tsenta/openjobs/examples/`. Open the URL printed by the dashboard command on this computer. Press Ctrl+C to stop it. Every step is also available from the terminal.
+The demo creates a fictional profile and eight jobs in an empty folder. Some demo jobs are already shortlisted, prepared, or applied so you can explore the full board. Keep the dashboard URL private. The source checkout includes the examples directly. With an npm install find them in the package's `examples/` folder. Open the URL printed by the dashboard command on this computer. Press Ctrl+C to stop it. Every step is also available from the terminal.
 
-For a portable install run `npm pack` and install the resulting archive with `npm install -g ./tsenta-openjobs-0.1.0.tgz`. In any project with a local installation, replace `openjobs` below with `./node_modules/.bin/openjobs`. From source, use `node dist/cli.js`.
+In a project with a local installation (`npm install @tsenta/openjobs`), replace `openjobs` below with `npx openjobs`. From source, use `node dist/cli.js`.
 
 ## Your first shortlist
 
@@ -51,11 +50,12 @@ Check the inferred fields with `profile`. Use `profile --name "Riley Chen"` to c
 ```sh
 openjobs search "software engineer" --limit 10
 openjobs search "data scientist" --limit 10 --details
+openjobs search "product designer" --limit 10 --can-apply
 openjobs search "engineer" --source greenhouse --board stripe --limit 10
 openjobs list --min-score 50 --json
 ```
 
-The default source is the Tsenta jobs database: active postings from many employers, classified by role, seniority, location, pay and visa sponsorship. It needs a Tsenta API key with jobs database access (see [Cloud commands](CLOUD.md), or set `TSENTA_PARTNER_KEY`). It uses the live key when this workspace has one, else the sandbox key; choose with `--live` or `--sandbox`. Each job returned uses one unit of jobs quota, and `--details` uses one more per job to read the full description, which improves matching. Without a key, the Greenhouse, Lever and Ashby public feeds search one company by its board slug. Search sends only the search terms and board, never your résumé or profile. Respect each publisher's terms and rate limits. Check the original posting before relying on pay, location or opening status.
+The default source is the Tsenta jobs database: active postings from many employers, classified by role, seniority, location, pay and visa sponsorship. It needs a Tsenta API key with jobs database access (see [Cloud commands](CLOUD.md), or set `TSENTA_PARTNER_KEY`). It uses the live key when this workspace has one, else the sandbox key; choose with `--live` or `--sandbox`. Each job returned uses one unit of jobs quota, and `--details` uses one more per job to read the full description, which improves matching. `--can-apply` returns only jobs Tsenta can apply to, which `openjobs list` marks with "Tsenta can apply". Without a key, the Greenhouse, Lever and Ashby public feeds search one company by its board slug. Search sends only the search terms and board, never your résumé or profile. Respect each publisher's terms and rate limits. Check the original posting before relying on pay, location or opening status.
 
 ### Prepare and track
 

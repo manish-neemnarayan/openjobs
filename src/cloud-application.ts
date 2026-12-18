@@ -102,7 +102,8 @@ export async function apply(ctx: Context) {
   }
   if (job && !['saved', 'shortlisted', 'prepared'].includes(job.status)) throw new Error('Only saved, shortlisted or prepared jobs can be started.')
   if (!job && !target.includes(':')) throw new Error('Unknown job ID. Check --home and openjobs list, pass a direct URL or use listing:ID.')
-  const posting = job ? { jobUrl: validateUrl(job.url, 'job') } :
+  // A listing ID belongs to the environment it was found in; elsewhere the job goes by its URL.
+  const posting = job ? (job.listingId && job.listingEnvironment === env ? { listingId: identifier(job.listingId) } : { jobUrl: validateUrl(job.url, 'job') }) :
     target.startsWith('listing:') ? { listingId: identifier(target.slice(8)) } : { jobUrl: validateUrl(target, 'job') }
   const member = memberOf(ctx)
   const [firstName, ...rest] = profile.name.trim().split(/\s+/)

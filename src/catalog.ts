@@ -33,12 +33,13 @@ function describe(job: Body, detail?: Body) {
   ].filter(Boolean).join('\n')
 }
 
-export function catalogJob(job: Body, detail?: Body): JobInput {
+export function catalogJob(job: Body, detail?: Body, env?: Environment): JobInput {
   const remote = job.workplaceType === 'REMOTE' ? true : job.workplaceType ? false : undefined
   return {
     title: str(job.title), company: str(job.companyName), url: str(job.url), source: 'tsenta',
     location: list(job.locations).join('; ') || [list(job.cities)[0], list(job.states)[0], list(job.countries)[0]].filter(Boolean).join(', '),
     remote, salaryMin: annual(job, 'salaryMin'), salaryMax: annual(job, 'salaryMax'), description: describe(job, detail),
+    ...(env && str(job.listingId) ? { listingId: str(job.listingId), canApply: job.canApply === true, listingEnvironment: env } : {}),
   }
 }
 
@@ -53,7 +54,7 @@ export function catalogEnvironment(home: string, choice?: Environment): Environm
     + 'or set TSENTA_PARTNER_KEY. To search one company without a key, use --source greenhouse, lever or ashby with --board NAME.')
 }
 
-export async function searchCatalog(query: string, limit: number, options: { env: Environment, home: string, details?: boolean, api?: Request }) {
+export async function searchCatalog(query: string, limit: number, options: { env: Environment, home: string, details?: boolean, canApply?: boolean, api?: Request }) {
   const q = query.trim()
   if (q.length < 2 || q.length > 120) throw new Error('Give a job title to search for, 2 to 120 characters.')
   const api = options.api ?? client(options.env, accountFor(options.home, options.env))
@@ -61,6 +62,7 @@ export async function searchCatalog(query: string, limit: number, options: { env
   let cursor: string | null = null
   for (let page = 0; page < MAX_PAGES && jobs.length < limit; page++) {
     const params = new URLSearchParams({ q, limit: String(Math.min(100, limit - jobs.length)) })
+    if (options.canApply) params.set('canApply', 'true')
     if (cursor) params.set('cursor', cursor)
     const response = await api('/partner/catalog/jobs?' + params)
     const rows = Array.isArray(response.jobs) ? response.jobs.filter(record) : []
@@ -69,7 +71,7 @@ export async function searchCatalog(query: string, limit: number, options: { env
       const id = str(row.listingId)
       const detail = options.details && /^[A-Za-z0-9._:-]{1,128}$/.test(id)
         ? await api('/partner/catalog/jobs/' + encodeURIComponent(id)) : undefined
-      const job = catalogJob(row, detail)
+      const job = catalogJob(row, detail, options.env)
       if (job.title && URL.canParse(job.url) && new URL(job.url).protocol === 'https:') jobs.push(job)
     }
     const pagination = record(response.pagination) ? response.pagination : {}

@@ -52,6 +52,29 @@ test('searches pages up to the limit, and reads details only when asked', async 
   await assert.rejects(searchCatalog('x', 5, { env: 'sandbox', home: '/nonexistent', api }), /2 to 120/)
 })
 
+test('keeps the listing ID and canApply, and --can-apply asks the catalog for applyable jobs only', async () => {
+  const calls: string[] = []
+  const api = async (path: string) => {
+    calls.push(path)
+    return { jobs: [row('c1', { canApply: true }), row('c2', { canApply: false })], pagination: { limit: 2, hasMore: false, nextCursor: null } }
+  }
+  const jobs = await searchCatalog('designer', 2, { env: 'live', home: '/nonexistent', api, canApply: true })
+  assert.match(calls[0], /canApply=true/)
+  assert.deepEqual(jobs.map(job => [job.listingId, job.canApply, job.listingEnvironment]), [['c1', true, 'live'], ['c2', false, 'live']])
+  const home = mkdtempSync(join(tmpdir(), 'openjobs-catalog-list-'))
+  try {
+    const { addJobs } = await import('../src/jobs.ts')
+    const { updateState } = await import('../src/store.ts')
+    updateState(home, state => { addJobs(state, [...jobs, { ...jobs[0], url: 'https://x.invalid/bad', listingId: 'has spaces' }]) })
+    const list = await localCommand('list', [], home) as { jobs: { listingId?: string, canApply?: boolean }[] }
+    assert.deepEqual(list.jobs.map(job => job.listingId).sort(), ['c1', 'c2', undefined].sort())
+    const text = await localCommand('export', ['--format', 'text'], home)
+    assert.ok(typeof text === 'string')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('picks the key environment and explains how to search without a key', async () => {
   const home = mkdtempSync(join(tmpdir(), 'openjobs-catalog-'))
   const saved = process.env.TSENTA_PARTNER_KEY

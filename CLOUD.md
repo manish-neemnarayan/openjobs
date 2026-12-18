@@ -67,7 +67,7 @@ The message list omits snippets and hides subjects on messages flagged as verifi
 
 ## 4. Apply and follow up
 
-Run without `--confirm` first. This preview works offline and does not read credentials. Supply a US ZIP or ZIP+4 using `--zip` or a string in `candidate.zip`. A valid format does not prove that the ZIP exists. Use a local job ID from `openjobs list`, a direct HTTPS job URL or `listing:ID` from recommendations. Local job IDs let `cloud status` update your tracker. For a URL or listing, keep the returned application ID.
+Run without `--confirm` first. This preview works offline and does not read credentials. Supply a US ZIP or ZIP+4 using `--zip` or a string in `candidate.zip`. A valid format does not prove that the ZIP exists. Use a local job ID from `openjobs list`, a direct HTTPS job URL or `listing:ID` from recommendations. Local job IDs let `cloud status` update your tracker. A job found with `openjobs search` keeps its Tsenta listing ID, and applying to it in the same environment sends that ID. Search with `--can-apply` to save only jobs Tsenta can apply to. For a URL or listing, keep the returned application ID.
 
 ```sh
 job=https://jobs.example.com/tsenta-partner-sandbox/warehouse-associate-night-oakland

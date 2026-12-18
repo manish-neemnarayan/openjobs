@@ -123,17 +123,17 @@ export async function localCommand(command: string, argv: string[], home: string
     case 'import':
       return importJobs(home, argv)
     case 'search': {
-      const { args, flags, has } = options(argv, ['source', 'board', 'limit'], ['details', 'live', 'sandbox'], 0, 1)
+      const { args, flags, has } = options(argv, ['source', 'board', 'limit'], ['details', 'can-apply', 'live', 'sandbox'], 0, 1)
       const source = flags.source ?? 'tsenta'
       const limit = integer(flags.limit ?? '20', '--limit', 1, 100)
       if (source !== 'tsenta') {
-        if (has('details') || has('live') || has('sandbox')) throw new Error('--details, --live and --sandbox apply only to the Tsenta jobs database.')
+        if (has('details') || has('can-apply') || has('live') || has('sandbox')) throw new Error('--details, --can-apply, --live and --sandbox apply only to the Tsenta jobs database.')
         return {source, ...save(home, await searchFeed(source, flags.board ?? '', args[0] ?? '', limit))}
       }
       if (flags.board) throw new Error('--board applies to --source greenhouse, lever or ashby.')
       if (has('live') && has('sandbox')) throw new Error('Choose either --live or --sandbox.')
       const env = catalogEnvironment(home, has('live') ? 'live' : has('sandbox') ? 'sandbox' : undefined)
-      const jobs = await searchCatalog(args[0] ?? '', limit, { env, home, details: has('details') })
+      const jobs = await searchCatalog(args[0] ?? '', limit, { env, home, details: has('details'), canApply: has('can-apply') })
       return {source, environment: env, ...save(home, jobs)}
     }
     case 'list': {

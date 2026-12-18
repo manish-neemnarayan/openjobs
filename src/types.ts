@@ -35,6 +35,10 @@ export interface Job {
   applicationAttempt?: number
   applicationMember?: string
   applicationEnvironment?: 'sandbox' | 'live'
+  /** A Tsenta jobs database listing: its ID, whether Tsenta can apply to it, and the environment it came from. */
+  listingId?: string
+  canApply?: boolean
+  listingEnvironment?: 'sandbox' | 'live'
 }
 
 export interface State {

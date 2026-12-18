@@ -20,7 +20,7 @@ function usd(value: number) {
 }
 
 function role(job: Job) {
-  return job.title + ' · ' + job.company
+  return job.title + ' · ' + job.company + (job.canApply ? ' · Tsenta can apply' : '')
 }
 
 function jobView(job: Job) {
@@ -31,6 +31,7 @@ function jobView(job: Job) {
     [job.score + '% match', job.status, job.id].join('  ·  '),
     [job.location, arrangement, salary && salary + ' per year'].filter(Boolean).join('  ·  '),
     job.source + '  ·  ' + job.url,
+    job.listingId && `Tsenta listing ${job.listingId} (${job.listingEnvironment})  ·  ${job.canApply ? 'apply with openjobs cloud apply ' + job.id + (job.listingEnvironment === 'live' ? ' --live' : '') : 'Tsenta cannot apply to this one'}`,
     section('Match evidence', job.reasons),
     section('Gaps to check', job.gaps),
     job.notes && '\nNotes\n' + job.notes,
