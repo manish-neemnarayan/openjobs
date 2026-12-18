@@ -50,11 +50,12 @@ Check the inferred fields with `profile`. Use `profile --name "Riley Chen"` to c
 
 ```sh
 openjobs search "software engineer" --limit 10
+openjobs search "data scientist" --limit 10 --details
 openjobs search "engineer" --source greenhouse --board stripe --limit 10
 openjobs list --min-score 50 --json
 ```
 
-The default source is [Remotive](https://remotive.com/). Keep its attribution and link on shared results. The Greenhouse, Lever and Ashby public feeds take a company board slug. Search contacts only the selected feed. Respect the publisher's terms and rate limits. Descriptions and application links come from third parties. Check the original posting before relying on pay, location or opening status.
+The default source is the Tsenta jobs database: active postings from many employers, classified by role, seniority, location, pay and visa sponsorship. It needs a Tsenta API key with jobs database access (see [Cloud commands](CLOUD.md), or set `TSENTA_PARTNER_KEY`). It uses the live key when this workspace has one, else the sandbox key; choose with `--live` or `--sandbox`. Each job returned uses one unit of jobs quota, and `--details` uses one more per job to read the full description, which improves matching. Without a key, the Greenhouse, Lever and Ashby public feeds search one company by its board slug. Search sends only the search terms and board, never your résumé or profile. Respect each publisher's terms and rate limits. Check the original posting before relying on pay, location or opening status.
 
 ### Prepare and track
 

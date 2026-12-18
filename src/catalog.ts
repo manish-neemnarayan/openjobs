@@ -1,0 +1,80 @@
+import type { JobInput } from './jobs.ts'
+import { accountFor, client, record, type Body, type Environment, type Request } from './cloud-transport.ts'
+
+// Tsenta's jobs database: active listings classified across many employers, searched with the
+// organization's API key (GET /catalog/jobs). Each returned job uses one unit of jobs quota,
+// and --details uses one more per job to read its description.
+const MAX_PAGES = 5
+
+const list = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+const str = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+const words = (value: unknown) => str(value).toLowerCase().replace(/_/g, ' ')
+
+function annual(job: Body, field: 'salaryMin' | 'salaryMax') {
+  const value = job[field]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 &&
+    /year|annual/i.test(str(job.salaryPeriod)) && (!job.salaryCurrency || job.salaryCurrency === 'USD')
+    ? value : undefined
+}
+
+// Search results carry structured fields only, so the stored text is built from them. A detail
+// read adds the employer's description and the extracted requirements.
+function describe(job: Body, detail?: Body) {
+  const facts = [
+    words(job.roleFamily), words(job.seniorityLevel || job.jobType), words(job.employmentType),
+    words(job.workplaceType), job.sponsorship && job.sponsorship !== 'UNKNOWN' ? 'visa: ' + words(job.sponsorship) : '',
+  ].filter(Boolean).join(' · ')
+  if (!detail) return facts
+  const section = (title: string, items: string[]) => items.length ? `${title}: ${items.join('; ')}` : ''
+  return [
+    facts, str(detail.jobSummary), section('Responsibilities', list(detail.coreResponsibilities)),
+    section('Must have', list(detail.qualificationsMustHave)), section('Preferred', list(detail.qualificationsPreferred)),
+    section('Skills', list(detail.skillTags)), str(detail.description),
+  ].filter(Boolean).join('\n')
+}
+
+export function catalogJob(job: Body, detail?: Body): JobInput {
+  const remote = job.workplaceType === 'REMOTE' ? true : job.workplaceType ? false : undefined
+  return {
+    title: str(job.title), company: str(job.companyName), url: str(job.url), source: 'tsenta',
+    location: list(job.locations).join('; ') || [list(job.cities)[0], list(job.states)[0], list(job.countries)[0]].filter(Boolean).join(', '),
+    remote, salaryMin: annual(job, 'salaryMin'), salaryMax: annual(job, 'salaryMax'), description: describe(job, detail),
+  }
+}
+
+// Prefer the key the person chose; otherwise live when this workspace holds a live key, then sandbox.
+export function catalogEnvironment(home: string, choice?: Environment): Environment {
+  if (choice) return choice
+  const managed = process.env.TSENTA_PARTNER_KEY?.trim()
+  if (managed) return managed.startsWith('sk_live_') ? 'live' : 'sandbox'
+  if (accountFor(home, 'live').key) return 'live'
+  if (accountFor(home, 'sandbox').key) return 'sandbox'
+  throw new Error('Searching the Tsenta jobs database needs an API key. Run openjobs cloud login, then cloud key-create, '
+    + 'or set TSENTA_PARTNER_KEY. To search one company without a key, use --source greenhouse, lever or ashby with --board NAME.')
+}
+
+export async function searchCatalog(query: string, limit: number, options: { env: Environment, home: string, details?: boolean, api?: Request }) {
+  const q = query.trim()
+  if (q.length < 2 || q.length > 120) throw new Error('Give a job title to search for, 2 to 120 characters.')
+  const api = options.api ?? client(options.env, accountFor(options.home, options.env))
+  const jobs: JobInput[] = []
+  let cursor: string | null = null
+  for (let page = 0; page < MAX_PAGES && jobs.length < limit; page++) {
+    const params = new URLSearchParams({ q, limit: String(Math.min(100, limit - jobs.length)) })
+    if (cursor) params.set('cursor', cursor)
+    const response = await api('/partner/catalog/jobs?' + params)
+    const rows = Array.isArray(response.jobs) ? response.jobs.filter(record) : []
+    for (const row of rows) {
+      if (jobs.length >= limit) break
+      const id = str(row.listingId)
+      const detail = options.details && /^[A-Za-z0-9._:-]{1,128}$/.test(id)
+        ? await api('/partner/catalog/jobs/' + encodeURIComponent(id)) : undefined
+      const job = catalogJob(row, detail)
+      if (job.title && URL.canParse(job.url) && new URL(job.url).protocol === 'https:') jobs.push(job)
+    }
+    const pagination = record(response.pagination) ? response.pagination : {}
+    cursor = typeof pagination.nextCursor === 'string' ? pagination.nextCursor : null
+    if (!cursor) break
+  }
+  return jobs
+}

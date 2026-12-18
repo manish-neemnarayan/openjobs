@@ -61,8 +61,7 @@ function listView(result: JobList) {
     result.workspaceTotal === undefined ? result.total + ' total'
       : `${result.jobs.length} shown · ${result.total} matching · ${result.workspaceTotal} total`,
     ...result.jobs.map(job =>
-      [job.id, String(job.score).padStart(3) + '%', job.status.padEnd(11), role(job)].join('  ') +
-      (job.source === 'remotive' ? '\n  Remotive · ' + job.url : '')),
+      [job.id, String(job.score).padStart(3) + '%', job.status.padEnd(11), role(job)].join('  ')),
     result.next || (result.total === 0 ? 'Try openjobs search or openjobs import.' : 'Use openjobs show ID for details.'),
   ].filter(Boolean).join('\n')
 }

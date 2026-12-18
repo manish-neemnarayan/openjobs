@@ -128,7 +128,7 @@ function card(job) {
   if (place(job)) location.append(icon('pin'), place(job))
   const foot = el('span', 'foot')
   const pay = salary(job)
-  const source = job.source === 'remotive' ? 'Via Remotive' : 'Pay not listed'
+  const source = 'Pay not listed'
   foot.append(el('span', pay ? 'pay' : 'unknown', pay || source))
   if (job.notes) {
     const note = icon('note')
@@ -309,7 +309,7 @@ function showJob(job) {
   let url
   try { url = new URL(job.url) } catch { /* Invalid local link. */ }
   $('demo-info').hidden = job.source !== 'demo'
-  $('link-title').textContent = job.source === 'remotive' ? 'View on Remotive' : 'View job posting'
+  $('link-title').textContent = 'View job posting'
   $('link').hidden = job.source === 'demo' || !url || url.protocol !== 'https:' || !!url.username || !!url.password
   $('link').removeAttribute('href')
   if (!$('link').hidden) $('link').href = url.href

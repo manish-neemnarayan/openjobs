@@ -18,14 +18,6 @@ interface Feed {
 }
 
 const feeds: Record<string, Feed> = {
-  remotive: {
-    endpoint: (_, query, limit) => 'https://remotive.com/api/remote-jobs?' + new URLSearchParams({search: query, limit: String(limit)}),
-    listings: response => object(response).jobs,
-    map: row => ({
-      title: text(row.title), company: text(row.company_name), url: text(row.url),
-      location: text(row.candidate_required_location), remote: true, description: plain(row.description),
-    }),
-  },
   greenhouse: {
     boardRequired: true,
     endpoint: board => `https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`,
@@ -65,7 +57,6 @@ export async function searchFeed(source: string, board: string, query: string, l
   if (feed.boardRequired && !/^[a-z0-9][a-z0-9_-]{0,100}$/i.test(board)) {
     throw new Error('Provide the company board slug with --board NAME.')
   }
-  if (!feed.boardRequired && board) throw new Error('Choose a company feed with --source when supplying --board.')
   const url = feed.endpoint(board, query, limit)
   const failure = `Unable to read ${source}. Check your connection and board name, or import a CSV file.`
   let raw: unknown

@@ -174,7 +174,6 @@ test('manual tracking protects managed application status', t => {
 test('public feed connectors normalize publisher fields and make bounded requests', async () => {
   const url = 'https://example.invalid/job'
   const fixtures = [
-    ['remotive', { jobs: [{url, title:'Engineer', company_name:'ABC', description:'<p>Code</p>'}] }],
     ['lever', [{hostedUrl:url, text:'Engineer', descriptionPlain:'Code'}]],
     ['greenhouse', {jobs:[{absolute_url:url, title:'Engineer', content:'&lt;p&gt;Code&lt;/p&gt;'}]}],
     ['ashby', {jobs:[{jobUrl:url, title:'Engineer', descriptionPlain:'Code'}]}],
@@ -186,17 +185,18 @@ test('public feed connectors normalize publisher fields and make bounded request
       assert.equal(options?.redirect, 'error')
       return Response.json(fixture)
     }
-    const board = name === 'remotive' ? '' : 'ABC'
+    const board = 'ABC'
     const jobs = await searchFeed(name, board, 'engineer', 1, request)
     assert.equal(jobs[0].title, 'Engineer')
     assert.equal(jobs[0].description, 'Code')
     assert.equal(jobs[0].company, 'ABC')
     assert.equal(jobs[0].source, name)
-    if (board) assert.deepEqual(await searchFeed(name, board, 'other', 1, request), [])
+    assert.deepEqual(await searchFeed(name, board, 'other', 1, request), [])
   }
   await assert.rejects(searchFeed('greenhouse', '../bad', '', 1), /slug/)
   await assert.rejects(searchFeed('constructor', '', '', 1), /source/)
-  await assert.rejects(searchFeed('remotive', '', '', 1, async () => new Response('down', {status: 500})), /Unable/)
+  await assert.rejects(searchFeed('remotive', '', '', 1), /source/)
+  await assert.rejects(searchFeed('greenhouse', 'ABC', '', 1, async () => new Response('down', {status: 500})), /Unable/)
 })
 
 function pdfFixture() {
@@ -238,7 +238,7 @@ test('text handoff includes only public listing fields, attribution and brief re
     state.profile.resume = 'Unshared CV term'
     state.profile.keywords = ['private-keyword']
     addJobs(state, [
-      { title: 'Developer', company: 'Example', url: 'https://example.invalid/role?gh_jid=123', source: 'remotive', description: 'private-keyword internal description' },
+      { title: 'Developer', company: 'Example', url: 'https://example.invalid/role?gh_jid=123', source: 'tsenta', description: 'private-keyword internal description' },
       { title: 'Developer', company: 'Example', url: 'https://example.invalid/sensitive?token=secret' },
       { title: 'Developer', company: 'Example', url: 'https://example.invalid/post#private' },
       { title: 'private@example.invalid', company: 'https://example.invalid?key=secret', url: 'https://example.invalid/item?gh_jid=123&key=secret' },
@@ -252,7 +252,7 @@ test('text handoff includes only public listing fields, attribution and brief re
   const text = await localCommand('export', ['--format', 'text'], home)
   assert.ok(typeof text === 'string')
   assert.match(text, /Developer at Example/)
-  assert.match(text, /match · target terms · Source: Remotive/)
+  assert.match(text, /match · target terms · Source: Tsenta jobs database/)
   assert.match(text, /https:\/\/example.invalid\/role\?gh_jid=123/)
   assert.doesNotMatch(text, /private|confidential|unshared|description|sensitive|secret|post#|item\?/i)
   assert.equal(text.match(/Link withheld/g)?.length, 3)

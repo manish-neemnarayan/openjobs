@@ -1,7 +1,7 @@
 import type { Job } from './types.ts'
 
 const publishers = new Map([
-  ['remotive', 'Remotive'], ['greenhouse', 'Greenhouse'],
+  ['tsenta', 'Tsenta jobs database'], ['greenhouse', 'Greenhouse'],
   ['lever', 'Lever'], ['ashby', 'Ashby'], ['demo', 'Fictional demo'],
   ['csv', 'CSV import'], ['manual', 'Saved link'],
 ])
