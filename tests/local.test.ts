@@ -199,6 +199,23 @@ test('public feed connectors normalize publisher fields and make bounded request
   await assert.rejects(searchFeed('greenhouse', 'ABC', '', 1, async () => new Response('down', {status: 500})), /Unable/)
 })
 
+test('board search ranks title matches before description matches, then applies the limit', async () => {
+  const job = (title: string, content: string) => ({absolute_url: `https://example.invalid/${title}`, title, content})
+  const request: typeof fetch = async () => Response.json({jobs: [
+    job('Account Executive', 'Partner with our software engineers'),
+    job('Sales Lead', 'Work with engineers on platform demos'),
+    job('Platform Engineer', 'Run the platform'),
+    job('Software Engineer', 'Build the platform API'),
+    job('Recruiter', 'Hire people'),
+  ]})
+  const titles = async (query: string, limit: number) =>
+    (await searchFeed('greenhouse', 'ABC', query, limit, request)).map(item => item.title)
+  assert.deepEqual(await titles('engineer', 1), ['Platform Engineer'])
+  assert.deepEqual(await titles('engineer', 3), ['Platform Engineer', 'Software Engineer', 'Account Executive'])
+  assert.deepEqual(await titles('platform engineer', 5), ['Platform Engineer', 'Software Engineer', 'Sales Lead'])
+  assert.deepEqual(await titles('', 2), ['Account Executive', 'Sales Lead'])
+})
+
 function pdfFixture() {
   const stream = 'BT /F1 10 Tf 72 720 Td (Riley Chen) Tj 0 -20 Td (riley@example.invalid) Tj ET'
   const records = [

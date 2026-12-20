@@ -86,14 +86,17 @@ export async function searchFeed(source: string, board: string, query: string, l
   const rows = feed.listings(raw)
   if (!Array.isArray(rows)) throw new Error(failure)
   const tokens = query.toLowerCase().trim().split(/\s+/)
-  const jobs: JobInput[] = []
+  // Rank board matches: every token in the title, then some token in the title, then elsewhere only.
+  // Array.prototype.sort is stable, so feed order holds within each tier.
+  const matches: { job: JobInput, tier: number }[] = []
   for (const row of rows) {
     const item = feed.map(object(row), board)
     if (!item.title || !URL.canParse(item.url) || new URL(item.url).protocol !== 'https:') continue
     const content = [item.title, item.company, item.description, item.location].join(' ').toLowerCase()
     if (feed.boardRequired && !tokens.every(word => content.includes(word))) continue
-    jobs.push({ ...item, source })
-    if (jobs.length >= limit) break
+    const title = item.title.toLowerCase()
+    const tier = tokens.every(word => title.includes(word)) ? 0 : tokens.some(word => title.includes(word)) ? 1 : 2
+    matches.push({ job: { ...item, source }, tier })
   }
-  return jobs
+  return matches.sort((a, b) => a.tier - b.tier).slice(0, limit).map(match => match.job)
 }
