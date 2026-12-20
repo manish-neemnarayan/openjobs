@@ -72,6 +72,10 @@ test('email, signup, key, payment handoff and revocation stay environment-specif
   assert.equal(requests[1].headers.has('Authorization'), false)
   assert.deepEqual(requests[1].body, { email, token })
   await assert.rejects(call(['signup', 'Example Team']), /accept-terms/)
+  // The console's reason is told locally: a refused name says what to change, and the server's own text is never shown.
+  queue(Response.json({ code: 'invalid_input', message: 'Do not print this' }, { status: 400 }))
+  await assert.rejects(call(['signup', 'Tsenta Team', '--accept-terms']), (error: Error) =>
+    /Choose another organization name/.test(error.message) && !error.message.includes('Do not print'))
   await assert.rejects(call(['account', '--live']), /Developer session/)
   queue({ signupOpen: true, organization: null }, { id: 'org' }, { apiKey, keyId: 'one' })
   assert.equal((await call(['account'])).signupOpen, true)

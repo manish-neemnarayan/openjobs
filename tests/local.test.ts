@@ -108,6 +108,10 @@ test('profile import handles Markdown, text, CLI overrides and reranking', async
   await localCommand('profile', ['--resume', second], home)
   assert.equal(readState(home).profile.email, '')
   await assert.rejects(localCommand('profile', ['--min-salary', '-1000'], home))
+  // A US number written with its area code in brackets keeps the opening bracket.
+  writeFileSync(second, 'Morgan Lee\nOakland, CA · (510) 555-0172')
+  await localCommand('profile', ['--resume', second], home)
+  assert.equal(readState(home).profile.phone, '(510) 555-0172')
 })
 
 test('URL bookmarks preserve required query parameters and deduplicate tracking tags', async t => {

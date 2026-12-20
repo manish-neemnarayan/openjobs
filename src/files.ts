@@ -46,7 +46,7 @@ export async function resumeProfile(path: string): Promise<Partial<Profile>> {
   const header = resume.slice(0, 1_200)
   const name = header.split(/[|•\n]/)[0].replace(/^#+\s*/, '').trim()
   const email = header.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0] ?? ''
-  const phone = header.match(/(?:\+?\d[ ().-]*){9,14}\d/)?.[0] ?? ''
+  const phone = header.match(/(?:\+?\(?\d[ ().-]*){9,14}\d/)?.[0] ?? ''
   return {
     name: /^[\p{Letter}.'’ -]{2,65}$/u.test(name) ? name : '',
     email, phone, resume, resumePath: resolve(path),

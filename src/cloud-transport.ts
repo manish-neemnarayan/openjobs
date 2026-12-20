@@ -164,6 +164,19 @@ const hints: Record<string, string> = {
   signup_closed: 'Self-signup is unavailable. Contact founders@tsenta.com.',
   checkout_unavailable: 'Checkout unavailable. Retry later or request an invoice from founders@tsenta.com.',
   idempotency_conflict: 'Check the previous application before starting a new attempt.',
+  // Account setup: the console's own reasons, written here so server text never reaches an agent as instructions.
+  invalid_email: 'That address cannot receive email. Check it, then run cloud login again.',
+  too_many_links: 'Too many sign-in emails went to this address. Wait, then run cloud login again.',
+  email_sign_in_unavailable: 'Email sign-in is unavailable right now. Try again later.',
+  terms_required: 'Add --accept-terms to accept https://tsenta.com/terms and https://tsenta.com/privacy.',
+  name_taken: 'Another organization uses this name. Choose another.',
+  already_member: 'This email already belongs to an organization. Run cloud account.',
+}
+// Codes whose meaning depends on the call. Signup refuses only the organization name.
+const pathHints: Record<string, Record<string, string>> = {
+  '/developer/signup': {
+    invalid_input: "Choose another organization name: up to 120 visible characters, one alphabet, and not Tsenta's name.",
+  },
 }
 
 export function client(env: Environment, account: Account): Request {
@@ -206,7 +219,7 @@ export function client(env: Environment, account: Account): Request {
             /^[a-zA-Z0-9_.:\[\]#-]{1,640}$/.test(field) && forDisplay(field) === field).slice(0, 200)
         : []
       const advice = retryAfterSeconds !== undefined
-        ? `Retry after ${retryAfterSeconds}s.` : hints[code] ?? ''
+        ? `Retry after ${retryAfterSeconds}s.` : pathHints[path]?.[code] ?? hints[code] ?? ''
       throw Object.assign(new Error(`Tsenta HTTP ${response.status} ${code}. ${advice}`.trim()), {
         cloudFailure: { status: response.status, code, retryAfterSeconds, ...(missingFields.length && { missingFields }) },
       })
