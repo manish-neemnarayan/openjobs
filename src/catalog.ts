@@ -2,8 +2,8 @@ import type { JobInput } from './jobs.ts'
 import { accountFor, client, record, type Body, type Environment, type Request } from './cloud-transport.ts'
 
 // Tsenta's jobs database: active listings classified across many employers, searched with the
-// organization's API key (GET /catalog/jobs). Each returned job uses one unit of jobs quota,
-// and --details uses one more per job to read its description.
+// organization's API key (GET /catalog/jobs). Each returned job counts once against the free jobs, the credit or a
+// quota from Tsenta, and --details counts one more per job to read its description.
 const MAX_PAGES = 5
 
 const list = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []

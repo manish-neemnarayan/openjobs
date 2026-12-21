@@ -158,8 +158,8 @@ export type Request = (path: string, options?: Options) => Promise<Body>
 const hints: Record<string, string> = {
   credit_required: 'Check cloud account, trial eligibility and cloud checkout.',
   jobs_quota_exceeded: 'The jobs quota is used up for this period. Use a smaller --limit, check openjobs cloud account, or ask founders@tsenta.com for more.',
-  jobs_access_denied: 'This organization has no jobs database access yet. Ask founders@tsenta.com, or search one company with --source greenhouse, lever or ashby and --board NAME.',
-  out_of_credits: 'Use cloud checkout to get a link for the buyer.',
+  jobs_access_denied: 'Tsenta turned jobs database access off for this organization. Ask founders@tsenta.com, or search one company with --source greenhouse, lever or ashby and --board NAME.',
+  out_of_credits: 'Out of credit: the 100 free jobs are used, or an application needs more. Use cloud checkout to get a link for the buyer.',
   invalid_email_link: 'Request a fresh link with cloud login.',
   signup_closed: 'Self-signup is unavailable. Contact founders@tsenta.com.',
   checkout_unavailable: 'Checkout unavailable. Retry later or request an invoice from founders@tsenta.com.',
