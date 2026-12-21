@@ -52,3 +52,7 @@ Each signal contributes up to its maximum. A salary range that reaches the minim
 ## Check the package locally
 
 Run `npm pack` and inspect the archive. Install the resulting file into an empty folder and use `node_modules/.bin/openjobs` to repeat the offline demo. Verify that the dashboard, license, skills and guides are included. Never publish packages as part of testing.
+
+## Release
+
+Releases publish from GitHub Actions, never from a laptop. Bump `version` in `package.json` on `main`, then push a matching tag: `git tag v0.1.2 && git push origin v0.1.2`. The [Publish workflow](.github/workflows/publish.yml) checks that the tag matches, runs the type check and tests, and publishes to npm with trusted publishing, so no npm token is stored anywhere. A version can be published only once.

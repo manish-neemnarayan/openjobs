@@ -1,0 +1,47 @@
+# Publishes @tsenta/openjobs to npm when a version tag (v1.2.3) is pushed.
+# npm trusts this workflow (trusted publishing, OIDC), so no npm token is stored
+# anywhere. Configured on npmjs.com: @tsenta/openjobs > Settings > Trusted
+# Publisher > GitHub Actions, repository tsenta/openjobs, workflow publish.yml.
+#
+# To release: bump "version" in package.json on main, then
+#   git tag v<version> && git push origin v<version>
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1
+      - name: The tag matches package.json
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json $version" >&2
+            exit 1
+          fi
+      - run: bun install --frozen-lockfile
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm publish --access public
