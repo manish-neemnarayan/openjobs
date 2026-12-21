@@ -19,6 +19,16 @@ const shipped: Record<string, Set<string>> = {
     '39aeaa643d52cdc0e80605997408ba35b81c90e903ec8c39695ff3cf57be65d6', // the first 0.1.0 commit
     'c0395cce4bd1182881f7ca7c6c5d30e4a2dcf2efd0354e019e8ecd6fd85b3d56', // 0.1.0 on npm, and 0.1.1
     'ee1fe0b5e6de0901942251549c80c33800d72f306d479ddeaa956f28eb21319c', // 0.1.2
+    '25f4f1fcccefe9d0e248c005823b44743dc5aec8ba3d6ca0969663890887e6b9', // 0.1.3
+  ]),
+  'references/evaluate.md': new Set([
+    '7e367a21d5b4f9823fd4974defd417034e3831d0f6f01c2e537c626d7cf6c650', // 0.1.3
+  ]),
+  'references/tailor.md': new Set([
+    '6010550a88545ae0de362c80bb9ec540fb99d1b7d3abac82f74cac42a62930c5', // 0.1.3
+  ]),
+  'references/interview.md': new Set([
+    '8bd1ba94bc4fdbe8cd3dbc6fbe0f250ad827f9f35634dd91573334e762776b58', // 0.1.3
   ]),
 }
 
