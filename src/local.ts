@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { readFileSync } from 'node:fs'
+import { agentSummary, recordAgentWork, staleParts } from './agent.ts'
 import { asText } from './handoff.ts'
 import { searchFeed } from './feeds.ts'
 import { catalogEnvironment, searchCatalog } from './catalog.ts'
@@ -25,9 +27,57 @@ function options(args: string[], strings: string[], booleans: string[], min: num
   }
 }
 
-function summary(job: Job) {
-  const {description, notes, applicationMember, ...row} = job
-  return row
+function summary(job: Job, profile: Profile) {
+  const {description, notes, applicationMember, agent, ...row} = job
+  return {...row, agent: agentSummary(job, profile)}
+}
+
+function readRecord(input: string) {
+  // A record is small. Read stdin with "-" so an agent can pipe it without a temporary file.
+  const raw = input === '-' ? readFileSync(0, 'utf8') : (() => {
+    if (!/\.json$/i.test(input)) throw new Error('Pass a .json file or - for stdin.')
+    return readFileSync(resolve(input), 'utf8')
+  })()
+  if (raw.length > 200_000) throw new Error('Keep a record under 200,000 characters.')
+  return raw
+}
+
+function recordCommand(argv: string[], home: string) {
+  const { args, has } = options(argv, [], ['check', 'clear'], 1, 2)
+  const [id, input] = args
+  if (has('clear')) {
+    if (input || has('check')) throw new Error('Use --clear on its own: openjobs record ID --clear.')
+    if (!getJob(readState(home), id, home).agent) return {id, cleared: false, message: 'This job has no agent record.'}
+    const state = updateState(home, state => {
+      const job = getJob(state, id, home)
+      delete job.agent
+      job.updatedAt = new Date().toISOString()
+    })
+    return {id, cleared: true, job: summary(getJob(state, id, home), state.profile)}
+  }
+  if (!input) throw new Error('Pass the record file: openjobs record ID FILE.json, or - for stdin.')
+  const raw = readRecord(input)
+  if (has('check')) {
+    const state = readState(home)
+    const {saved, checked, warnings} = recordAgentWork(getJob(state, id, home), state.profile, raw)
+    return {id, valid: true, saved: [], wouldSave: saved, checked, warnings,
+      next: warnings.length ? 'Checks passed with warnings. Resolve each one, then run the same command without --check.' : 'Checks passed. Run the same command without --check to save.'}
+  }
+  getJob(readState(home), id, home)
+  let result!: ReturnType<typeof recordAgentWork>
+  const state = updateState(home, state => {
+    const job = getJob(state, id, home)
+    result = recordAgentWork(job, state.profile, raw)
+    job.agent = result.agent
+    job.updatedAt = result.agent.updatedAt
+  })
+  const job = getJob(state, id, home)
+  const next = result.saved.some(name => name === 'resume' || name === 'letter') && ['saved', 'shortlisted'].includes(job.status)
+    ? 'Show the drafts to the person. Once they approve, run openjobs track ' + id + ' prepared.'
+    : job.agent?.fit?.decision === 'apply' && job.status === 'saved'
+      ? 'If the person agrees, run openjobs track ' + id + ' shortlisted.'
+      : 'Run openjobs show ' + id + ' to read the stored record.'
+  return {id, valid: true, saved: result.saved, checked: result.checked, warnings: result.warnings, job: summary(job, state.profile), next}
 }
 
 function save(home: string, incoming: JobInput[]) {
@@ -37,7 +87,7 @@ function save(home: string, incoming: JobInput[]) {
     addJobs(state, incoming)
     jobs.push(...state.jobs.filter(job => !known.has(job.id)))
   })
-  return {home, added: jobs.length, duplicates: incoming.length - jobs.length, total: state.jobs.length, jobs: jobs.map(summary)}
+  return {home, added: jobs.length, duplicates: incoming.length - jobs.length, total: state.jobs.length, jobs: jobs.map(job => summary(job, state.profile))}
 }
 
 async function profileCommand(command: string, args: string[], home: string) {
@@ -76,7 +126,7 @@ async function demo(home: string) {
     const statuses = ['shortlisted', 'prepared', 'saved', 'interview', 'applied', 'saved', 'shortlisted', 'saved']
     state.jobs.forEach((job, i) => trackJob(job, statuses[i] ?? 'saved'))
   })
-  return { home, demo: true, jobs: state.jobs.map(summary), total: state.jobs.length,
+  return { home, demo: true, jobs: state.jobs.map(job => summary(job, state.profile)), total: state.jobs.length,
     next: 'Fictional jobs only. Use the same --home with openjobs list, openjobs prepare ID, or openjobs dashboard.' }
 }
 
@@ -105,11 +155,12 @@ const filters = ['status', 'min-score', 'limit', 'offset']
 function selectJobs(home: string, flags: Record<string, string | undefined>, defaultLimit?: number) {
   if (flags.status !== undefined) validateStatus(flags.status)
   const score = integer(flags['min-score'] ?? '0', '--min-score', 0, 100)
-  const all = readState(home).jobs
+  const state = readState(home)
+  const all = state.jobs
   const jobs = all.filter(job => job.score >= score && (!flags.status || job.status === flags.status))
   const offset = integer(flags.offset ?? '0', '--offset')
   const limit = flags.limit === undefined ? defaultLimit ?? jobs.length : integer(flags.limit, '--limit', 1)
-  return { workspaceTotal: all.length, total: jobs.length, jobs: jobs.slice(offset, offset + limit) }
+  return { workspaceTotal: all.length, total: jobs.length, jobs: jobs.slice(offset, offset + limit), profile: state.profile }
 }
 
 export async function localCommand(command: string, argv: string[], home: string) {
@@ -138,15 +189,19 @@ export async function localCommand(command: string, argv: string[], home: string
     }
     case 'list': {
       const { flags } = options(argv, filters, [], 0, 0)
-      const { total, jobs, workspaceTotal } = selectJobs(home, flags, 50)
+      const { total, jobs, workspaceTotal, profile } = selectJobs(home, flags, 50)
       const next = workspaceTotal === 0 ? 'No jobs in this workspace. Check --home or OPENJOBS_HOME, or import a file with openjobs import jobs.csv.'
         : !jobs.length ? 'No matches on this page. Check your filters and offset.' : undefined
-      return {home, total, workspaceTotal, jobs: jobs.map(summary), next}
+      return {home, total, workspaceTotal, jobs: jobs.map(job => summary(job, profile)), next}
     }
     case 'show': {
       const { args } = options(argv, [], [], 1, 1)
-      return getJob(readState(home), args[0], home)
+      const state = readState(home)
+      const job = getJob(state, args[0], home)
+      return job.agent ? {...job, agentStale: staleParts(job.agent, state.profile)} : job
     }
+    case 'record':
+      return recordCommand(argv, home)
     case 'track': {
       const { args, flags } = options(argv, ['notes'], [], 2, 2)
       getJob(readState(home), args[0], home)
@@ -163,7 +218,9 @@ export async function localCommand(command: string, argv: string[], home: string
       const format = flags.format ?? 'json'
       if (!['csv', 'json', 'text'].includes(format)) throw new Error('Use --format json, csv, or text.')
       if (format === 'text') flags.limit = String(integer(flags.limit ?? '5', '--limit', 1, 5))
-      const { jobs } = selectJobs(home, flags)
+      const { jobs: selected, profile } = selectJobs(home, flags)
+      // Drafts can hold contact details. JSON export keeps the agent's summary; show ID prints the drafts.
+      const jobs = format !== 'json' ? selected : selected.map(job => job.agent ? {...job, agent: agentSummary(job, profile)} as unknown as Job : job)
       const output = format === 'text' ? asText(jobs) : format === 'csv' ? asCsv(jobs) : JSON.stringify(jobs, null, 2) + '\n'
       if (!flags.out) return format === 'json' ? jobs : output
       writeNew(resolve(flags.out), output)
