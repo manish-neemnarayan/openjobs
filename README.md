@@ -33,6 +33,7 @@ Tsenta does not publish a fixed list of supported systems, so check each posting
 | Template drafts (`openjobs prepare`) | Free, no account | An offline starting point built from your résumé lines. |
 | Greenhouse, Lever and Ashby board search | Free, no account | One company's public board per search. |
 | Check a saved job is still open (`openjobs verify`) | Free, no account | Reads the employer's own job board. Sends only each posting's link and board name. |
+| Reply insights (`openjobs insights`) | Free, no account | Which company types and roles answer your applications, from your own tracker, offline. |
 | AI help through your own agent | Free, no account | Fit evaluation, a tailored résumé, a cover letter and interview prep, written by your agent on your own model plan. OpenJobs makes no model calls. |
 | Tsenta jobs database search | Tsenta account (`openjobs login`) | Postings from many employers, classified by role, seniority, location, pay and sponsorship. Every signed-in account gets 100 free searches of up to 50 jobs each, then $5 per 1,000 jobs from credit, up to 300 jobs a search. Throwaway email addresses get no free searches. See [Jobs database](https://docs.tsenta.com/api/jobs-database/). |
 | Submitting applications | Tsenta account, then prepaid credit | 25 free standard applications for one candidate on an eligible live organization. After that, $0.06 per standard application at the standard rate, charged only when it is submitted. Your rate is on your account's Overview page. Add-ons cost extra: Tsenta tailoring the résumé or writing the cover letter. A letter you send, such as one your agent wrote, is free. Top-ups are $5 to $5,000 before tax, by card. See [Credits and billing](https://docs.tsenta.com/api/credits/). |
@@ -107,14 +108,18 @@ openjobs export --format text --limit 3
 
 The keyword match describes word overlap with your preferences and résumé. It cannot predict hiring odds. Inspect the evidence before using a draft. `prepare` produces editable template Markdown and leaves the tracker status unchanged. Use `openjobs track JOB_ID prepared` once you finish editing. For an evaluated fit, a tailored résumé, a letter and interview prep, use your agent as described below.
 
-### Check a posting is still open
+### Check postings and see who replies
 
 ```sh
 openjobs verify
-openjobs verify JOB_ID --json
+openjobs track JOB_ID replied --notes "Recruiter asked for a call"
+openjobs tag "Daybreak" startup
+openjobs insights
 ```
 
 `verify` checks each saved, shortlisted or prepared job on the employer's own system and marks it live, gone, reposted (this link is closed but the board has an open posting with the same title, which can also be the same role in another city) or unknown, with the reason. It reads each Greenhouse, Lever or Ashby board once, each SmartRecruiters or Workday posting by its ID, and any other job page by its status, its schema.org `JobPosting` data or a closed notice. Workday and plain pages are not documented APIs, so treat their result as a hint. Sites behind bot protection, including some Workday tenants, refuse the check and report unknown; OpenJobs does not try to get past them. LinkedIn, Indeed and similar job boards are not checked: save the employer's own link. A failed request is reported as unknown, never as gone. Run it before you spend an application.
+
+`insights` counts replies (replied, interview, offer or rejected) against applications with no answer after 14 days, over the last 30 days, by company type and by role. A group shows a rate once five applications have an outcome. Postings `verify` found closed are left out. Set a company type once per employer with `openjobs tag COMPANY startup|growth|enterprise|agency`. Replies you never log count as silence, so track calls and LinkedIn messages too. Your agent can log them from a screenshot with the skill's reply guide.
 
 ## AI help through your own agent
 

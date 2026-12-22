@@ -12,7 +12,8 @@ import { addJobs, collapseRoles, getJob, rerank, trackJob, validateStatus, type 
 import { prepare } from './prepare.ts'
 import { readState, updateState } from './store.ts'
 import { verifyJobs } from './verify.ts'
-import { LIVENESS, type Job, type Profile } from './types.ts'
+import { insights } from './insights.ts'
+import { COMPANY_TYPES, LIVENESS, type Job, type Profile } from './types.ts'
 
 function options(args: string[], strings: string[], booleans: string[], min: number, max: number) {
   const definition: Record<string, {type: 'string' | 'boolean'}> = {}
@@ -259,6 +260,24 @@ async function verify(home: string, ids: string[], status?: string) {
   }
 }
 
+// One kind for every saved job at a company, so its later postings need no tagging.
+function tag(home: string, company: string, kind: string) {
+  if (kind !== 'none' && !COMPANY_TYPES.some(value => value === kind)) {
+    throw new Error('Choose a company type from ' + COMPANY_TYPES.join(', ') + ', or none to clear it.')
+  }
+  const name = company.trim().toLowerCase()
+  let changed = 0
+  updateState(home, state => {
+    for (const job of state.jobs) {
+      if (job.company.trim().toLowerCase() !== name) continue
+      if (kind === 'none') delete job.companyType
+      else job.companyType = kind as Job['companyType']
+      changed++
+    }
+    if (!changed) throw new Error('No saved jobs at ' + company.trim() + '. Check the company name with openjobs list.')
+  })
+  return {company: company.trim(), companyType: kind === 'none' ? null : kind, jobs: changed}
+}
 
 export async function localCommand(command: string, argv: string[], home: string) {
   switch (command) {
@@ -345,6 +364,14 @@ export async function localCommand(command: string, argv: string[], home: string
       const { args, flags } = options(argv, ['status'], [], 0, 100)
       if (args.length && flags.status) throw new Error('Pass job IDs or --status, not both.')
       return verify(home, args, flags.status)
+    }
+    case 'tag': {
+      const { args } = options(argv, [], [], 2, 2)
+      return tag(home, args[0], args[1])
+    }
+    case 'insights': {
+      const { flags } = options(argv, ['days'], [], 0, 0)
+      return {home, ...insights(readState(home).jobs, integer(flags.days ?? '30', '--days', 7, 365))}
     }
     case 'shortlist':
       throw new Error('To shortlist a job, run openjobs track ID shortlisted.')

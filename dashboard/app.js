@@ -29,6 +29,7 @@ const paths = {
   prepared: 'M9 5H5v16h14V5h-4M9 3h6v4H9Zm0 11 2 2 5-5',
   applying: 'M12 3v3m0 12v3m-9-9h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2',
   applied: 'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',
+  replied: 'M3 5h18v14H3ZM3 6l9 7 9-7',
   interview: 'M21 12a9 8 0 0 1-9 8 10 10 0 0 1-4-1l-5 2 1.5-5A9 8 0 1 1 21 12ZM8 10h8m-8 4h5',
   offer: 'M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4a4 5 0 0 0 4 5m8-5h4a4 5 0 0 1-4 5m-4 2v7m-4 1h8',
   archived: 'M3 4h18v4H3ZM5 8v12h14V8m-9 5h4',
@@ -245,6 +246,12 @@ function render() {
   summary.append(el('span', 'dot companies'), el('span', 'companies', plural(companies, 'company', 'companies')))
   const strong = visible.filter(j => j.score >= 80).length
   if (strong) summary.append(el('span', 'dot'), plural(strong, 'top keyword match', 'top keyword matches'))
+  const replies = data.insights?.overall
+  if (replies && replies.rate !== null) {
+    const line = el('span', 'replies', replies.rate + '% of applications answered in ' + data.insights.days + ' days')
+    line.title = data.insights.focus || 'Run openjobs insights for the breakdown by company type and role.'
+    summary.append(el('span', 'dot'), line)
+  }
 
   const results = $('results')
   const position = results.scrollLeft

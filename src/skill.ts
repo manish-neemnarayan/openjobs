@@ -10,7 +10,7 @@ const folders: Record<string, string[]> = {
 }
 
 // The packaged skill: its instructions and the guides it links to, read only when needed.
-const files = ['SKILL.md', 'references/evaluate.md', 'references/tailor.md', 'references/interview.md']
+const files = ['SKILL.md', 'references/evaluate.md', 'references/tailor.md', 'references/interview.md', 'references/reply.md']
 
 // Each file's SHA-256 as earlier versions shipped it. An unedited copy is replaced, never an edit.
 // Add the current hashes here whenever a release changes one of these files.

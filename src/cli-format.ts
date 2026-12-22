@@ -1,4 +1,5 @@
 import type { AgentRecord, Job, Liveness, Profile } from './types.ts'
+import type { Group, insights } from './insights.ts'
 import type { prepare } from './prepare.ts'
 import type { ImportIssue } from './files.ts'
 import type { agentSummary } from './agent.ts'
@@ -159,9 +160,30 @@ function verifyView(result: VerifyResult) {
   ].join('\n')
 }
 
+function groupRow(item: Group) {
+  return '  ' + item.name.padEnd(17) + String(item.applied).padStart(4) + ' applied   ' +
+    (item.rate === null ? 'too early'.padEnd(13) : (item.rate + '% answered').padEnd(13)) +
+    '  ' + [item.replies + (item.replies === 1 ? ' reply' : ' replies'), item.silent + ' unanswered', item.waiting + ' waiting', item.closed && item.closed + ' closed'].filter(Boolean).join(' · ')
+}
+
+function insightsView(result: ReturnType<typeof insights>) {
+  return [
+    'Replies since ' + result.since + '   ·   ' + (result.overall.rate === null ? 'too early for a rate' : result.overall.rate + '% of applications answered'),
+    groupRow(result.overall),
+    result.overall.applied ? '\nBy company type\n' + result.byCompanyType.map(groupRow).join('\n') : '',
+    result.overall.applied ? '\nBy role\n' + result.byTheme.map(groupRow).join('\n') : '',
+    result.focus && '\n' + result.focus,
+    result.overall.rate !== null && `\nUnanswered means no reply after ${result.silenceDays} days. A rate appears once ${result.minimum} applications have an outcome.`,
+    result.next,
+  ].filter(Boolean).join('\n')
+}
 
 export function localView(value: object) {
   if ('checked' in value && 'counts' in value && 'jobs' in value) return verifyView(value as VerifyResult)
+  if ('overall' in value && 'byTheme' in value) return insightsView(value as ReturnType<typeof insights>)
+  if ('companyType' in value && 'company' in value && 'jobs' in value && !('id' in value)) {
+    return (value.companyType ? 'Tagged ' : 'Cleared the company type on ') + count(value.jobs as number, 'job') + ' at ' + value.company + (value.companyType ? ' as ' + value.companyType : '')
+  }
   if ('valid' in value && 'checked' in value && 'saved' in value) return recordView(value as RecordResult)
   if ('cleared' in value && 'id' in value) return value.cleared ? 'Removed the agent record from ' + value.id : 'No agent record on ' + value.id
   if ('profile' in value && 'resumeCharacters' in value) return profileView(value as ProfileView)

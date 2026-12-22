@@ -22,6 +22,8 @@ OpenJobs makes no model calls and holds no model keys. Its score is a keyword ma
 8. For a shortlisted job or an interview, prepare the person with [references/interview.md](references/interview.md) and record the prep.
 9. For a compact handoff to a messaging assistant use `openjobs export --format text --limit 3` and check the output before sharing. Export the full tracker with `openjobs export --format csv --out NEW_FILE`. Only mark applied when the person or service confirms submission. No dashboard is needed. `openjobs dashboard` shows everything you recorded.
 10. Before the person applies, and always before `openjobs cloud apply`, run `openjobs verify ID --json`. It checks the employer's own job board and answers live, gone, reposted or unknown with a reason. Do not apply to a gone posting: say so and offer `openjobs track ID archived`. For a repost, import the new link from `liveness.url` and apply there. Unknown means it could not tell, not that it is closed.
+11. When you judge fit, also record what kind of employer it is with `openjobs tag COMPANY startup|growth|enterprise|agency`, from what the posting or the company's own site says. Leave it untagged when you are unsure.
+12. When the person shares a reply from an employer, log it with [references/reply.md](references/reply.md). `openjobs insights --json` then shows which company types and roles answer them, over the last 30 days.
 
 Without an agent, or when the person wants no AI, the keyword match and `openjobs prepare` still work offline.
 

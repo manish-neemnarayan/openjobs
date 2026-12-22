@@ -241,13 +241,16 @@ test('any other employer page is judged by status, structured data, then a close
   assert.ok(seen.every(init => init.redirect === 'follow' && (init.headers as Record<string, string>).Accept === 'text/html'))
 })
 
-test('terminal views summarise verify results and show each posting\'s state', async t => {
+test('terminal views summarise verify, insights and tag results', async t => {
   const home = mkdtempSync(join(tmpdir(), 'openjobs-views-'))
   t.after(() => rmSync(home, {recursive: true, force: true}))
   await localCommand('demo', [], home)
   const verify = localView(await localCommand('verify', [], home) as object)!
   assert.match(verify, /^Checked \d+ jobs {3}· {3}\d+ not checked/)
   assert.match(verify, /Demo jobs are fictional/)
+  assert.match(localView(await localCommand('insights', [], home) as object)!, /^Replies since \d{4}-\d{2}-\d{2}/)
+  const company = readState(home).jobs[0].company
+  assert.equal(localView(await localCommand('tag', [company, 'growth'], home) as object), 'Tagged 1 job at ' + company + ' as growth')
   updateState(home, state => {
     state.jobs[0].liveness = {state: 'reposted', reason: 'Listed again.', checkedAt: '2026-12-22T00:00:00Z', url: 'https://example.invalid/new'}
   })

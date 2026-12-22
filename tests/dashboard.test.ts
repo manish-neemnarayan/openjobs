@@ -137,15 +137,25 @@ test('the dashboard shows the agent record read-only and never leaks its rÃ©sumÃ
   assert.deepEqual((await (await api()).json()).jobs[0].agent.stale, ['fit', 'letter'])
 })
 
-test('the dashboard shows verify results read-only', async t => {
+test('the dashboard shows verify results, company types and the reply summary, read-only', async t => {
   const { api, home } = await setup(t)
   const [job] = (await (await api('POST', sample)).json()).jobs
   const liveness = {state: 'gone', reason: 'The Greenhouse board loaded and no longer lists this job.', checkedAt: '2026-12-22T00:00:00.000Z', system: 'greenhouse'}
-  updateState(home, state => { state.jobs[0]!.liveness = liveness as never })
+  updateState(home, state => {
+    state.jobs[0]!.liveness = liveness as never
+    state.jobs[0]!.companyType = 'startup'
+  })
   const data = await (await api()).json()
   assert.deepEqual(data.jobs[0].liveness, liveness)
-  // Edits keep the verify result; the dashboard cannot write it.
-  const moved = await api('PATCH', { id: job.id, version: data.jobs[0].version, status: 'archived', liveness: null })
+  assert.equal(data.jobs[0].companyType, 'startup')
+  assert.equal(data.insights.days, 30)
+  assert.equal(data.insights.overall.applied, 0)
+  assert.ok(data.statuses.includes('replied'))
+  // Moving to replied keeps the verify result; the dashboard cannot write liveness or tags.
+  const moved = await api('PATCH', { id: job.id, version: data.jobs[0].version, status: 'replied', liveness: null, companyType: 'agency' })
   assert.equal(moved.status, 200)
-  assert.deepEqual([readState(home).jobs[0]!.status, readState(home).jobs[0]!.liveness?.state], ['archived', 'gone'])
+  const saved = readState(home).jobs[0]!
+  assert.deepEqual([saved.status, saved.companyType, saved.liveness?.state], ['replied', 'startup', 'gone'])
+  assert.ok(saved.appliedAt)
+  assert.equal((await moved.json()).insights.overall.replies, 1)
 })

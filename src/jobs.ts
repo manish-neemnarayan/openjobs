@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { STATUSES, type Job, type Profile, type State } from './types.ts'
+import { STATUSES, SUBMITTED, type Job, type Profile, type State } from './types.ts'
 
 export interface JobInput {
   url: string
@@ -308,4 +308,10 @@ export function trackJob(job: Job, status: string, notes?: string) {
   job.status = status
   if (notes !== undefined) job.notes = notes
   job.updatedAt = new Date().toISOString()
+  noteApplied(job, job.updatedAt)
+}
+
+// Keep the first time an application went out, so insights can count replies by when people applied.
+export function noteApplied(job: Job, at: string) {
+  if (!job.appliedAt && SUBMITTED.some(value => value === job.status)) job.appliedAt = at
 }

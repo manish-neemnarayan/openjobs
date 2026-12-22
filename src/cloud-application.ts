@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { integer, type Context } from './cloud-account.ts'
 import { mailboxFor } from './cloud-mailbox.ts'
 import { identifier, liveFlag, parseObject, stdin, text, type Body } from './cloud-transport.ts'
+import { noteApplied } from './jobs.ts'
 import { readState, updateState } from './store.ts'
 import type { Job } from './types.ts'
 
@@ -63,6 +64,7 @@ function updateJob(ctx: Context, original: Job, applicationId: string, status: u
     }
     current.status = status === 'SUBMITTED' ? 'applied' : status === 'FAILED' ? 'prepared' : 'applying'
     current.updatedAt = new Date().toISOString()
+    noteApplied(current, current.updatedAt)
   })
 }
 

@@ -13,8 +13,9 @@ test('installs the packaged skill locally without replacing any instructions', (
     const result = installSkill(['install', agent], root)
     equal(result.changed, true)
     match(readFileSync(result.path, 'utf8'), /^---\nname: openjobs\n/)
-    equal(result.files.length, 4)
+    equal(result.files.length, 5)
     match(readFileSync(join(result.path, '..', 'references', 'evaluate.md'), 'utf8'), /openjobs record/)
+    match(readFileSync(join(result.path, '..', 'references', 'reply.md'), 'utf8'), /openjobs track ID STATUS/)
     equal(installSkill(['install', agent], root).changed, false)
     writeFileSync(result.path, 'personal instructions')
     throws(() => installSkill(['install', agent], root), /differs/)
@@ -56,9 +57,10 @@ test('upgrades an unedited skill from an earlier release and adds its guides', (
   // And the one 0.1.7 shipped.
   writeFileSync(join(dir, 'SKILL.md'), execFileSync('git', ['show', 'f8961dd:skills/openjobs/SKILL.md'], {cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe'}))
   equal(installSkill(['install', 'claude'], root).upgraded, true)
-  // And the one 0.1.11 shipped.
+  // And the one 0.1.11 shipped, which had no reply guide.
   writeFileSync(join(dir, 'SKILL.md'), execFileSync('git', ['show', 'd726496:skills/openjobs/SKILL.md'], {cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe'}))
   equal(installSkill(['install', 'claude'], root).upgraded, true)
+  match(readFileSync(join(dir, 'references', 'reply.md'), 'utf8'), /Log a reply/)
   // And the one 0.1.9 shipped.
   writeFileSync(join(dir, 'SKILL.md'), execFileSync('git', ['show', 'dad0d10:skills/openjobs/SKILL.md'], {cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe'}))
   equal(installSkill(['install', 'claude'], root).upgraded, true)

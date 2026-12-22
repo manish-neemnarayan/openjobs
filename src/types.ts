@@ -1,4 +1,10 @@
-export const STATUSES = ['saved', 'shortlisted', 'prepared', 'applying', 'applied', 'interview', 'offer', 'rejected', 'archived'] as const
+export const STATUSES = ['saved', 'shortlisted', 'prepared', 'applying', 'applied', 'replied', 'interview', 'offer', 'rejected', 'archived'] as const
+
+/** Statuses that mean an application went out. */
+export const SUBMITTED = ['applied', 'replied', 'interview', 'offer', 'rejected'] as const
+
+/** Kinds of employer, set with openjobs tag, so insights can show which kinds reply. */
+export const COMPANY_TYPES = ['startup', 'growth', 'enterprise', 'agency'] as const
 
 export interface Profile {
   name: string
@@ -41,6 +47,10 @@ export interface Job {
   listingEnvironment?: 'sandbox' | 'live'
   /** What the person's own AI agent recorded with openjobs record. OpenJobs makes no model calls. */
   agent?: AgentRecord
+  /** When the application went out: the first time the job reached a submitted status. */
+  appliedAt?: string
+  /** The kind of employer, from openjobs tag. */
+  companyType?: typeof COMPANY_TYPES[number]
   /** Whether the posting is still open on the employer's own system, from openjobs verify. */
   liveness?: Liveness
 }
